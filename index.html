@@ -627,7 +627,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.7.1 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.7.2 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1232,7 +1232,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.7.1";
+  const APP_VERSION = "v0.7.2";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -3607,15 +3607,24 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       .catch(err => showLogin(LOGIN_ERRORS[err.code] || "Hindi maka-login. Subukan ulit."))
       .finally(() => { btn.disabled = false; });
   });
-  // Google blocks its sign-in inside app WebViews, so the iPhone/Mac/Android apps keep email + password.
+  // Google blocks its sign-in inside app WebViews, so the Mac/Android apps keep email + password.
   const inAppShell = !!(window.TimeLogAndroid || (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog));
   const standalone = window.navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
-  $("login-google").hidden = $("login-or").hidden = inAppShell;
+  // The iPhone app can run it itself in the system sign-in sheet; it says so with timeLogNativeGoogle.
+  const nativeGoogle = !!window.timeLogNativeGoogle;
+  $("login-google").hidden = $("login-or").hidden = inAppShell && !nativeGoogle;
+  const googleFail = err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); };
+  window.timeLogGoogle = (token, error) => {
+    if (error === "cancelled" || !auth) return;
+    if (!token) { googleFail({}); return; }
+    auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(token)).catch(googleFail);
+  };
   $("login-google").addEventListener("click", () => {
     if (!auth) return;
+    if (nativeGoogle) { window.webkit.messageHandlers.timelog.postMessage('{"googleSignIn":true}'); return; }
     const prov = new firebase.auth.GoogleAuthProvider();
     prov.setCustomParameters({ prompt: "select_account" });
-    const fail = err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); };
+    const fail = googleFail;
     // Home screen apps can't open popups, so they go the redirect way.
     if (standalone) { auth.signInWithRedirect(prov).catch(fail); return; }
     auth.signInWithPopup(prov).catch(err => {
