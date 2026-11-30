@@ -2,11 +2,11 @@
 
 <p>
   <a href="https://github.com/naarrzz/time-log-android/releases/latest/download/TimeLog.apk"><img src="https://img.shields.io/badge/Download%20TimeLog.apk-0071E3?style=for-the-badge&logo=android&logoColor=white" alt="Download TimeLog.apk for Android"></a>
-  <a href="https://naarrzz.github.io/time-log/"><img src="https://img.shields.io/badge/iOS%20%2F%20Web-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Open on iOS or the web"></a>
+  <a href="https://time.narzangelo.com/"><img src="https://img.shields.io/badge/iOS%20%2F%20Web-111111?style=for-the-badge&logo=apple&logoColor=white" alt="Open on iOS or the web"></a>
   <a href="#add-it-to-your-iphone-home-screen"><img src="https://img.shields.io/badge/Add%20to%20Home%20Screen-555555?style=for-the-badge&logo=apple&logoColor=white" alt="How to add Time Log to your iPhone home screen like an app"></a>
 </p>
 
-**Live demo:** https://naarrzz.github.io/time-log/
+**Live demo:** https://time.narzangelo.com/
 
 - **No account:** your logs are saved only in that browser on that device. They stay when you refresh or close the browser, but you can lose them if you clear your browsing data, use a private tab, remove the browser or home screen app, or don't open the app for a while in Safari.
 - **With an account:** your logs are saved to your account, so they sync across your devices and stay even if you lose the browser.
@@ -29,7 +29,7 @@ Single-file HTML/CSS/JS with no build step, plus a small service worker so the h
 
 ## Add it to your iPhone home screen
 
-It opens fullscreen like a normal app, and works offline after the first load. In Safari, open https://naarrzz.github.io/time-log/, then:
+It opens fullscreen like a normal app, and works offline after the first load. In Safari, open https://time.narzangelo.com/, then:
 
 **1. Tap the menu button in the address bar.**
 
@@ -68,8 +68,8 @@ It's an early test build: the notification and widget start working once this we
 
 Updates reach the main link automatically, including on your home screen. To stay on an older version, open its link and add that to your home screen. It uses the same account and logs.
 
-- [v0.5.0](https://naarrzz.github.io/time-log/versions/v0.5/)
-- [v0.4.0](https://naarrzz.github.io/time-log/versions/v0.4/)
-- [v0.3.0](https://naarrzz.github.io/time-log/versions/v0.3/)
-- [v0.2.2](https://naarrzz.github.io/time-log/versions/v0.2/)
-- [v0.1.0](https://naarrzz.github.io/time-log/versions/v0.1/)
+- [v0.5.0](https://time.narzangelo.com/versions/v0.5/)
+- [v0.4.0](https://time.narzangelo.com/versions/v0.4/)
+- [v0.3.0](https://time.narzangelo.com/versions/v0.3/)
+- [v0.2.2](https://time.narzangelo.com/versions/v0.2/)
+- [v0.1.0](https://time.narzangelo.com/versions/v0.1/)
