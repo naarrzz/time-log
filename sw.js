@@ -1,6 +1,6 @@
 // Lets the home screen app open with no internet. Firestore keeps the logs; this keeps the app's files.
 // Bump CACHE when the Firebase SDK version in index.html changes.
-const CACHE = "time-log-v1";
+const CACHE = "time-log-v2";
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const LOCAL = ["./", "index.html", "favicon.png", "apple-touch-icon.png"];
 const SDK = ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"].map(f => FB + f);
@@ -32,7 +32,8 @@ function networkFirst(req) {
 
 // SDK and fonts: versioned or rarely changing, so the cached copy is fine.
 function cacheFirst(req) {
-  return caches.match(req).then(hit => hit || fetch(req).then(res => {
+  // Skip opaque copies: a script tag with integrity needs a CORS response.
+  return caches.match(req).then(hit => (hit && hit.type !== "opaque") ? hit : fetch(req).then(res => {
     const copy = res.clone();
     caches.open(CACHE).then(c => c.put(req, copy));
     return res;
