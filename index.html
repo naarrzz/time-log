@@ -355,6 +355,12 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 .cat-subs { font: 16px var(--body); color: var(--ink); background: var(--surface); border: 0; border-radius: 10px; padding: 8px 10px; min-width: 0; width: 100%; }
 /* Edit tiles */
 .cat-row { display: grid; grid-template-columns: 40px 1fr 74px; gap: 8px; align-items: center; }
+#cats-list .cat-row { grid-template-columns: 28px 40px 1fr 74px; gap: 6px 8px; position: relative; transition: transform .18s ease; }
+.cat-grip { appearance: none; border: 0; background: none; color: var(--ink-soft); width: 28px; height: 40px; padding: 0; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; border-radius: 8px; }
+.cat-grip:focus-visible { outline: 2px solid var(--accent); }
+#cats-list.dragging .cat-row { user-select: none; -webkit-user-select: none; }
+#cats-list .cat-row.lifted { transition: none; z-index: 2; background: var(--bg); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
+#cats-list .cat-row.lifted .cat-grip { cursor: grabbing; color: var(--accent); }
 .cat-row.off input { opacity: .4; }
 .cat-row input[type="color"] { width: 40px; height: 40px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .cat-row input[type="text"] { font: 16px var(--body); color: var(--ink); background: var(--surface); border: 0; border-radius: 10px; padding: 8px 10px; min-width: 0; width: 100%; }
@@ -627,7 +633,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.7.2 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.7.3 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1003,7 +1009,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     "Empty pa. Tap ka ng tile sa taas.": "Nothing yet. Tap a tile up top.", "Walang naka-log dito.": "Nothing logged here.",
     "Kinukuha pa ang logs ng araw na 'to…": "Loading this day's logs…", "Wala. Focused, love it.": "None. Focused. Love it.", "Wala pa.": "None yet.",
     "Wala pang Kasabay. Focused ka ba talaga, or di mo lang tina-tap?": "No multitasking yet. Super focused, or just not tapping?",
-    "Tapos na": "Done", "Itago ang tinanggal": "Hide removed", "↑ Itaas": "↑ Move up",
+    "Tapos na": "Done", "Itago ang tinanggal": "Hide removed", "I-drag pataas o pababa": "Drag up or down",
     // goals insight
     "Pasok lahat ng goals mo. Ang galing!": "All goals hit. Show-off.", "Swak pa sa limits mo. Keep it up!": "Still within your limits. Keep it up!",
     "Baka mapano ka niyan.": "That can't be healthy.", "Hinay-hinay lang, bes.": "Easy there, champ.",
@@ -1232,7 +1238,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.7.2";
+  const APP_VERSION = "v0.7.3";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -2982,7 +2988,21 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     const shown = c => !c.wasHidden || catShowRemoved;
     catDraft.forEach((c, i) => {
       if (!shown(c)) return;
-      const r = document.createElement("div"); r.className = "cat-row" + (c.hidden ? " off" : "");
+      const r = document.createElement("div"); r.className = "cat-row" + (c.hidden ? " off" : ""); r.dataset.i = i;
+      const grip = document.createElement("button");
+      grip.type = "button"; grip.className = "cat-grip"; grip.textContent = "⠿";
+      grip.setAttribute("aria-label", "Move " + (c.name || "tile") + ". I-drag pataas o pababa");
+      grip.title = "I-drag pataas o pababa";
+      grip.addEventListener("pointerdown", e => catDragStart(e, r));
+      grip.addEventListener("keydown", e => {
+        if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+        e.preventDefault();
+        const order = shownOrder(), at = order.indexOf(i), to = at + (e.key === "ArrowUp" ? -1 : 1);
+        if (to < 0 || to >= order.length) return;
+        moveCat(at, to);
+        const g = $("cats-list").querySelector('.cat-row[data-i="' + catDraft.indexOf(c) + '"] .cat-grip');
+        if (g) g.focus();
+      });
       const color = document.createElement("input");
       color.type = "color"; color.value = c.c; color.setAttribute("aria-label", "Kulay ng " + (c.name || "tile"));
       color.addEventListener("input", () => { c.c = color.value; });
@@ -2994,21 +3014,21 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       if (c.hidden) {
         toggle.textContent = "Ibalik";
         toggle.addEventListener("click", () => { c.hidden = false; drawCats(); });
-        r.append(color, name, toggle);
+        r.append(grip, color, name, toggle);
         el.appendChild(r);
         return;
       }
       toggle.textContent = catOpen === c.id ? "Close" : "More";
       toggle.setAttribute("aria-expanded", catOpen === c.id ? "true" : "false");
       toggle.addEventListener("click", () => { catOpen = catOpen === c.id ? null : c.id; drawCats(); });
-      r.append(color, name, toggle);
+      r.append(grip, color, name, toggle);
       el.appendChild(r);
       if (catOpen !== c.id) return;
+      // Move sends the tile straight to the top. Anywhere else: drag the ⠿ handle.
       const up = document.createElement("button");
-      up.className = "btn"; up.textContent = "↑ Itaas"; let prev = i - 1;
-      while (prev >= 0 && !shown(catDraft[prev])) prev--;
-      up.disabled = prev < 0; up.setAttribute("aria-label", "Itaas");
-      up.addEventListener("click", () => { [catDraft[prev], catDraft[i]] = [catDraft[i], catDraft[prev]]; drawCats(); });
+      up.className = "btn"; up.textContent = "↑ Move";
+      up.disabled = shownOrder()[0] === i; up.setAttribute("aria-label", "Move to top");
+      up.addEventListener("click", () => moveCat(shownOrder().indexOf(i), 0));
       const off = document.createElement("button");
       off.className = "btn danger"; off.textContent = "Remove";
       off.addEventListener("click", () => { c.hidden = true; catOpen = null; drawCats(); });
@@ -3026,6 +3046,80 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     const toggle = $("cats-removed");
     toggle.hidden = !removed;
     toggle.textContent = catShowRemoved ? "Itago ang tinanggal" : "Tinanggal na tiles (" + removed + ")";
+  }
+  // Indexes in catDraft of the rows on screen, top to bottom.
+  function shownOrder() {
+    return catDraft.map((c, i) => i).filter(i => !catDraft[i].wasHidden || catShowRemoved);
+  }
+  // Moves the on-screen row at position `from` to position `to`. Rows not on screen keep their place.
+  function moveCat(from, to) {
+    const order = shownOrder();
+    if (from === to || from < 0 || to < 0 || from >= order.length || to >= order.length) return;
+    const items = order.map(i => catDraft[i]);
+    items.splice(to, 0, items.splice(from, 1)[0]);
+    order.forEach((i, n) => { catDraft[i] = items[n]; });
+    drawCats();
+  }
+  // Drag to reorder: the row follows the finger, the others slide out of its way, and the sheet
+  // scrolls near its top or bottom edge. Script only because CSS can't follow a finger.
+  let catDrag = null;
+  function catDragStart(e, row) {
+    if (catDrag || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.preventDefault();
+    const list = $("cats-list"), sheet = list.closest(".sheet");
+    const rows = Array.from(list.querySelectorAll(".cat-row"));
+    const top0 = list.getBoundingClientRect().top;
+    const boxes = rows.map(r => { const b = r.getBoundingClientRect(); return { top: b.top - top0, h: b.height }; });
+    const from = rows.indexOf(row);
+    catDrag = { e0: e, list, sheet, rows, boxes, from, to: from, startY: e.clientY - top0, y: e.clientY, raf: 0, id: e.pointerId };
+    try { e.target.setPointerCapture(e.pointerId); } catch (_) {}
+    list.classList.add("dragging"); row.classList.add("lifted");
+    e.target.addEventListener("pointermove", catDragMove);
+    e.target.addEventListener("pointerup", catDragEnd);
+    e.target.addEventListener("pointercancel", catDragEnd);
+    catDragTick();
+  }
+  function catDragPlace() {
+    const d = catDrag, top0 = d.list.getBoundingClientRect().top;
+    const dy = (d.y - top0) - d.startY, me = d.boxes[d.from];
+    const center = me.top + me.h / 2 + dy;
+    let to = 0;
+    d.boxes.forEach((b, n) => { if (n !== d.from && b.top + b.h / 2 < center) to++; });
+    d.to = to;
+    const gap = d.rows.length > 1 ? (d.boxes[1].top - d.boxes[0].top - d.boxes[0].h) : 8;
+    d.rows.forEach((r, n) => {
+      if (n === d.from) { r.style.transform = "translateY(" + dy + "px)"; return; }
+      let shift = 0;
+      if (d.from < to && n > d.from && n <= to) shift = -(me.h + gap);
+      if (d.from > to && n >= to && n < d.from) shift = me.h + gap;
+      r.style.transform = shift ? "translateY(" + shift + "px)" : "";
+    });
+  }
+  function catDragTick() {
+    const d = catDrag;
+    if (!d) return;
+    const b = d.sheet.getBoundingClientRect(), edge = 56;
+    let v = 0;
+    if (d.y < b.top + edge) v = -Math.ceil((b.top + edge - d.y) / 4);
+    else if (d.y > b.bottom - edge) v = Math.ceil((d.y - (b.bottom - edge)) / 4);
+    if (v) d.sheet.scrollTop += Math.max(-18, Math.min(18, v));
+    catDragPlace();
+    d.raf = requestAnimationFrame(catDragTick);
+  }
+  function catDragMove(e) { if (catDrag && e.pointerId === catDrag.id) catDrag.y = e.clientY; }
+  function catDragEnd(e) {
+    const d = catDrag;
+    if (!d || e.pointerId !== d.id) return;
+    cancelAnimationFrame(d.raf);
+    e.target.removeEventListener("pointermove", catDragMove);
+    e.target.removeEventListener("pointerup", catDragEnd);
+    e.target.removeEventListener("pointercancel", catDragEnd);
+    catDrag = null;
+    d.list.classList.remove("dragging");
+    const keep = d.sheet.scrollTop;
+    if (e.type === "pointercancel" || d.to === d.from) { d.rows.forEach(r => { r.style.transform = ""; r.classList.remove("lifted"); }); return; }
+    moveCat(d.from, d.to);
+    d.sheet.scrollTop = keep;
   }
   $("cats-edit").addEventListener("click", () => {
     catDraft = CATS.map(c => Object.assign({}, c, c.hidden ? { wasHidden: true } : {}));
