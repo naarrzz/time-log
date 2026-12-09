@@ -653,7 +653,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.7.4 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.7.5 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -917,11 +917,23 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   let goals = [];                // [{ id, cat, hours, per: "day" | "week", kind?: "limit", times?: 1-6 }]; older ones without per are weekly. times = days a week a per-day goal has to be hit
   let schedules = [];            // [{ id, cat, days: [0-6], start: "09:00", end: "18:00", until?: "2026-11-13" }]
   const atHM = (t, hm) => { const [h, m] = hm.split(":").map(Number); return new Date(t).setHours(h, m, 0, 0); };
-  // A schedule's time window on the day of t, or null if it doesn't run that day.
+  // A schedule's time window that holds t (or else the one starting on t's day), or null if it doesn't run.
+  // An end at or before the start means an overnight shift (5 PM – 1 AM): it ends the next day,
+  // and its days and last day count by the day it starts.
   function schedSpan(s, t) {
-    if (!CAT[s.cat] || CAT[s.cat].hidden || !s.days.includes(new Date(t).getDay())) return null;
-    if (s.until && keyOf(t) > s.until) return null;
-    return [atHM(t, s.start), atHM(t, s.end)];
+    if (!CAT[s.cat] || CAT[s.cat].hidden) return null;
+    const win = d => {
+      if (!s.days.includes(new Date(d).getDay()) || (s.until && keyOf(d) > s.until)) return null;
+      const a = atHM(d, s.start), b = new Date(atHM(d, s.end));
+      if (b <= a) b.setDate(b.getDate() + 1);
+      return [a, +b];
+    };
+    if (s.end <= s.start) {
+      const y = new Date(t); y.setDate(y.getDate() - 1);
+      const w = win(+y);
+      if (w && t < w[1]) return w;
+    }
+    return win(t);
   }
   const autoKas = (cat, t) => {
     const out = [];
@@ -1035,7 +1047,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     "Baka mapano ka niyan.": "That can't be healthy.", "Hinay-hinay lang, bes.": "Easy there, champ.",
     "Pahinga rin pag may time.": "Rest is a thing too.", "Sige ka, ikaw rin.": "Your call. Just saying.",
     // sheets and checks
-    "Lagyan muna ng oras pareho.": "Add both times first.", "Dapat mas maaga ang start kaysa sa end.": "Start has to come before end.",
+    "Lagyan muna ng oras pareho.": "Add both times first.", "Dapat mas maaga ang start kaysa sa end.": "Start has to come before end.", "Hindi pwedeng pareho ang start at end.": "Start and end can't be the same.",
     "Time traveler ka? Di pa nangyayari 'yan.": "Time traveler? That hasn't happened yet.",
     "Sumasabit 'yan sa ginagawa mo ngayon. Stop mo muna, or i-edit ang start noon.": "That runs into what you're doing now. Stop it first, or edit its start.",
     "Pili muna ng tile.": "Pick a tile first.", "May ganyan na ang tile na 'yan.": "That tile already has one of those.",
@@ -2874,7 +2886,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     if (!schedDraft.cat) { fail("Pili muna ng tile."); return; }
     if (!schedDraft.days.length) { fail("Pili kahit isang araw."); return; }
     if (!start || !end) { fail("Lagyan muna ng oras."); return; }
-    if (end <= start) { fail("Dapat mas maaga ang start kaysa sa end."); return; }
+    if (end === start) { fail("Hindi pwedeng pareho ang start at end."); return; }
     const rec = { id: schedDraft.id, cat: schedDraft.cat, days: schedDraft.days, start, end };
     if (until) rec.until = until;
     schedules = schedDraft.isNew ? schedules.concat([rec]) : schedules.map(x => x.id === rec.id ? rec : x);
@@ -3027,7 +3039,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     if (quiz.step === 2) {
       if (quiz.schedCat) {
         if (!quiz.schedDays.length) { fail("Pili kahit isang araw."); return; }
-        if (!quiz.schedStart || !quiz.schedEnd || quiz.schedEnd <= quiz.schedStart) { fail("Dapat mas maaga ang start kaysa sa end."); return; }
+        if (!quiz.schedStart || !quiz.schedEnd || quiz.schedEnd === quiz.schedStart) { fail("Hindi pwedeng pareho ang start at end."); return; }
       }
       finishQuiz(quiz.tiles);
       return;
