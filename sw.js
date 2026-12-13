@@ -1,6 +1,6 @@
 // Lets the home screen app open with no internet. Firestore keeps the logs; this keeps the app's files.
 // Bump CACHE when the Firebase SDK version in index.html changes.
-const CACHE = "time-log-v2";
+const CACHE = "time-log-v3";
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
 const LOCAL = ["./", "index.html", "favicon.png", "apple-touch-icon.png"];
 const SDK = ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"].map(f => FB + f);
@@ -19,15 +19,20 @@ self.addEventListener("activate", e => {
   );
 });
 
-// App files: newest from the network, but don't make a weak signal wait more than 3 seconds.
-function networkFirst(req) {
-  const fromCache = () => caches.match(req, { ignoreSearch: true }).then(hit => hit || caches.match("index.html"));
+// App files: open from the cache right away, then fetch the newest copy in the background for the next open.
+// Only the app's own page falls back to index.html, so docs/ and versions/ still load their own files.
+function cacheThenUpdate(req, e) {
   const net = fetch(req).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return res;
   });
-  const slow = new Promise(r => setTimeout(r, 3000)).then(fromCache).then(hit => hit || net);
-  return Promise.race([net, slow]).catch(fromCache);
+  e.waitUntil(net.catch(() => {}));
+  const path = new URL(req.url).pathname;
+  const root = req.mode === "navigate" && (path === "/" || path.endsWith("/index.html"));
+  return caches.match(req, { ignoreSearch: true })
+    .then(hit => hit || (root ? caches.match("index.html") : null))
+    .then(hit => hit || net)
+    .catch(() => root ? caches.match("index.html") : Response.error());
 }
 
 // SDK and fonts: versioned or rarely changing, so the cached copy is fine.
@@ -43,7 +48,7 @@ function cacheFirst(req) {
 self.addEventListener("fetch", e => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
-  if (url.origin === self.location.origin) e.respondWith(networkFirst(e.request));
+  if (url.origin === self.location.origin) e.respondWith(cacheThenUpdate(e.request, e));
   else if (CDN_HOSTS.includes(url.hostname)) e.respondWith(cacheFirst(e.request));
   // Everything else (Firestore, Auth) goes straight to the network.
 });
