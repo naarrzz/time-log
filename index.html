@@ -645,6 +645,16 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
         </div>
         <input type="file" id="restore-file" accept=".json,application/json" hidden>
       </div>
+      <div class="card" id="watch-card" hidden>
+        <h2>Watch</h2>
+        <p class="empty" style="margin-bottom:12px">Amazfit na may LifeOS app: mag-tap ng tiles mula sa relo.</p>
+        <div id="watch-code" hidden>
+          <p class="gap-q" id="watch-num" translate="no" style="font-size:42px;letter-spacing:.14em;text-align:center;margin:0 0 2px"></p>
+          <p class="empty" style="text-align:center"><span>Mag-e-expire in</span> <b id="watch-left" style="font-variant-numeric:tabular-nums"></b></p>
+          <p class="empty" style="text-align:center;margin:8px 0 12px">I-type sa settings ng LifeOS app sa Zepp app.</p>
+        </div>
+        <div class="chips"><button class="btn" id="watch-connect">Connect watch</button><button class="btn danger" id="watch-revoke">Disconnect watch</button></div>
+      </div>
       <div class="card">
         <h2>Account</h2>
         <p class="empty" id="acct-who" style="margin-bottom:12px"></p>
@@ -653,7 +663,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.7.5 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.7.6 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1065,7 +1075,11 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     // account, sync, errors
     "Naka-save lang sa browser na 'to. Mag-login para ma-sync.": "Only saved in this browser. Log in to sync.",
     "Walang account. Nasa browser lang na 'to ang logs mo.": "No account. Your logs only live in this browser.",
-    "Bumalik sa login": "Back to login", "Sarado na, ayusin": "Closed it, fix it",
+    "Bumalik sa login": "Back to login",
+    "Amazfit na may LifeOS app: mag-tap ng tiles mula sa relo.": "Amazfit with the LifeOS app: tap tiles from your wrist.",
+    "Mag-e-expire in": "Expires in", "Expired na": "Expired", "I-type sa settings ng LifeOS app sa Zepp app.": "Type it in the LifeOS app's settings in the Zepp app.",
+    "Hindi maabot ang watch server. Subukan ulit mamaya.": "Can't reach the watch server. Try again later.", "Goods, na-disconnect na ang relo.": "Done, your watch is disconnected.",
+    "I-disconnect ang relo? Hindi na ito makakapag-log hanggang i-connect ulit.": "Disconnect your watch? It can't log until you connect it again.", "Sarado na, ayusin": "Closed it, fix it",
     "Binago ng lumang Time Log ang logs mo. Kung may nakabukas pa sa ibang tab o device, isara mo muna.": "An old Time Log changed your logs. If it's still open in another tab or device, close it first.",
     "Offline. Naka-save sa device, magsi-sync pag may internet.": "Offline. Saved on this device, syncs when you're back online.",
     "Nawala ang koneksyon sa data. I-refresh mamaya.": "Lost the connection to your data. Refresh in a bit.",
@@ -1272,7 +1286,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.7.4";
+  const APP_VERSION = "v0.7.6";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -3670,6 +3684,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     setSync("Naka-save lang sa browser na 'to. Mag-login para ma-sync.", true);
     $("acct-who").textContent = "Walang account. Nasa browser lang na 'to ang logs mo.";
     $("signout-btn").textContent = "Bumalik sa login";
+    $("watch-card").hidden = true;
   }
 
   // Sync status comes from both listeners. Metadata changes are on so it updates when the phone reconnects.
@@ -3696,6 +3711,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     showApp();
     setSync("Kumokonekta…");
     $("acct-who").textContent = "Naka-login bilang " + user.email + ".";
+    $("watch-card").hidden = false;
     const live = { includeMetadataChanges: true };
     const since = keyOf(Date.now() - 13 * DAY);
     loadedSince = since;
@@ -4225,6 +4241,41 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       $("reset-err").hidden = false;
     }
     yes.disabled = no.disabled = false; yes.textContent = "Oo, burahin lahat";
+  });
+
+  // ---------- watch (Amazfit LifeOS app, paired through watch.narzangelo.com; one pairing covers Time Log and Pera) ----------
+  const WATCH_API = "https://watch.narzangelo.com";
+  let watchTimer = null;
+  async function watchCall(path) {
+    const u = auth && auth.currentUser; if (!u) throw new Error("not signed in");
+    const tok = await u.getIdToken();
+    const r = await fetch(WATCH_API + path, { method: "POST", headers: { Authorization: "Bearer " + tok } });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return r.json();
+  }
+  const watchFail = () => showToast("Hindi maabot ang watch server. Subukan ulit mamaya.", []);
+  $("watch-connect").addEventListener("click", async () => {
+    let res; try { res = await watchCall("/pair/start"); } catch (e) { return watchFail(); }
+    const code = String(res && res.code || "");
+    if (!/^\d{6}$/.test(code)) return watchFail();
+    // exp may come in seconds or milliseconds; without it, the code lasts 10 minutes
+    const exp = !res.exp ? Date.now() + 10 * MIN : res.exp < 1e12 ? res.exp * 1000 : res.exp;
+    $("watch-num").textContent = code.slice(0, 3) + " " + code.slice(3);
+    $("watch-num").style.opacity = 1;
+    $("watch-code").hidden = false;
+    clearInterval(watchTimer);
+    const tick = () => {
+      const left = Math.max(0, Math.round((exp - Date.now()) / 1000));
+      $("watch-left").textContent = left ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : "Expired na";
+      if (!left) { clearInterval(watchTimer); $("watch-num").style.opacity = .35; }
+    };
+    tick(); watchTimer = setInterval(tick, 1000);
+  });
+  $("watch-revoke").addEventListener("click", async () => {
+    if (!confirm("I-disconnect ang relo? Hindi na ito makakapag-log hanggang i-connect ulit.")) return;
+    try { await watchCall("/pair/revoke"); } catch (e) { return watchFail(); }
+    clearInterval(watchTimer); $("watch-code").hidden = true;
+    showToast("Goods, na-disconnect na ang relo.", []);
   });
 
   // ---------- start ----------
