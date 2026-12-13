@@ -229,7 +229,13 @@ header.top .date { color: var(--ink-soft); font-size: 13px; font-weight: 600; }
 nav.tabs { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); display: flex; justify-content: center; padding: 0 16px; z-index: 10; pointer-events: none; }
 nav.tabs .in { position: relative; display: flex; width: min(300px, 100%); padding: 5px; border-radius: 30px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; background: var(--surface); box-shadow: 0 8px 24px rgba(0,0,0,.18); transition: scale .3s cubic-bezier(.3, 1.6, .5, 1); }
 nav.tabs .in.holding { scale: 1.02; }
-.native-tabs nav.tabs { display: none; }   /* the iOS and Mac apps draw their own tab bar, in real Liquid Glass */
+.native-tabs nav.tabs { display: none; }
+/* In the iOS and Mac apps nothing selects like text on a web page (fields still do). Rows and tiles with a menu are links (#m-N): WebKit only gives links the iOS long-press menu. */
+.native-tabs body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.native-tabs input, .native-tabs textarea, .native-tabs select, .native-tabs [contenteditable] { -webkit-user-select: text; user-select: text; }
+a.row, a.tile { color: inherit; text-decoration: none; }
+a.tile { color: var(--on, #fff); }
+.native-tabs a[href^="#m-"] { -webkit-touch-callout: default; }   /* the iOS and Mac apps draw their own tab bar, in real Liquid Glass */
 /* One highlight slides between the tabs like a drop of glass: it overshoots a bit and stretches as it moves. */
 .tab-glass { position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px) / 4); border-radius: 25px; background: var(--fill);
   box-shadow: inset 0 0 0 .5px var(--glass-edge), inset 0 1px 0 var(--glass-top); translate: calc(var(--i, 0) * 100%) 0; transition: translate .45s cubic-bezier(.3, 1.25, .4, 1), scale .25s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
@@ -663,7 +669,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.7.6 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.8.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1286,7 +1292,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.7.6";
+  const APP_VERSION = "v0.8.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -1618,6 +1624,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     touched.forEach(k => saveDay(k));
   }
   function switchTo(cat) {
+    haptic("light");
     const now = Date.now();
     viewDay = null;
     const back = lastSwitch && lastSwitch.cat === cat && now - lastSwitch.at < 5 * MIN ? lastSwitch : null;
@@ -1763,6 +1770,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
   // A delete can be taken back for a few seconds.
   function showUndo(text, undo) {
+    haptic("success");
     showToast(text, []);
     const chips = $("toast-chips"), b = document.createElement("button");
     b.className = "btn"; b.textContent = "Undo";
@@ -1894,8 +1902,25 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     while (lum(c) > .183) c = c.map(x => x * .96);   // .183 is where white text reaches 4.5:1
     return { tile: "rgb(" + c.map(Math.round).join(",") + ")", on: "#fff" };
   }
-  function tileButton(cat, onClick, isOn) {
-    const b = document.createElement("button");
+  // iPhone app: long press opens the real iOS menu (lift, blur, haptic). The app asks timeLogMenu for the items.
+  let menuSeq = 0, menuItems = [];
+  function menuEl(tag, items) {
+    if (!window.timeLogNativeMenu) return document.createElement(tag);
+    const a = document.createElement("a"); a.href = "#m-" + (++menuSeq); a.setAttribute("role", "button"); a._menu = items;
+    return a;
+  }
+  const menuFor = id => document.querySelector('a[href="#m-' + (+id) + '"]');
+  window.timeLogMenu = id => { const el = menuFor(id); menuItems = el && el._menu ? el._menu().filter(Boolean) : []; return menuItems.map(m => [m[0], m[1], m[3] ? 1 : 0]); };
+  window.timeLogMenuAct = i => { const m = menuItems[+i]; if (m) m[2](); };
+  window.timeLogMenuRect = id => { const el = menuFor(id); if (!el) return null; const b = el.getBoundingClientRect(), p = el.classList.contains("row") ? 12 : 0; return [b.left - p, b.top, b.width + 2 * p, b.height]; };   // rows sit flush with the card, so give the copy some room
+  window.timeLogMenuOpen = id => { const el = menuFor(id); if (el) el.click(); };
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href^="#m-"]')) e.preventDefault(); }, true);   // a row, not a page
+  function haptic(k) {   // hoisted: switchTo can run before this line does
+    try { if (window.timeLogNativeMenu) window.webkit.messageHandlers.timelog.postMessage(JSON.stringify({ haptic: k })); } catch (_) {}
+  }
+
+  function tileButton(cat, onClick, isOn, menu) {
+    const b = menu ? menuEl("button", menu) : document.createElement("button");
     b.className = "tile" + (isOn ? " on" : "");
     b.style.setProperty("--c", cat.c);
     const colors = tileColors(cat.c);
@@ -1926,7 +1951,11 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     const el = $("tiles"), cats = shownCats(), sig = cats.map(c => [c.id, c.name, c.c].join(":")).join("|");
     if (sig !== tilesSig) {
       el.innerHTML = "";
-      cats.forEach(c => { const b = tileButton(c, () => switchTo(c.id), false); b.dataset.id = c.id; el.appendChild(b); });
+      cats.forEach(c => { const b = tileButton(c, () => switchTo(c.id), false, () => [
+        ["Simulan", "play.fill", () => switchTo(c.id)],
+        current && current.cat !== c.id ? [(current.kas || []).some(k => k.cat === c.id) ? "Tapusin ang Kasabay" : "Kasabay", "square.on.square", () => toggleKas(c.id)] : null,
+        ["I-log ng mas maaga", "clock.arrow.circlepath", () => openAddLogNow(c.id)],
+      ]); b.dataset.id = c.id; el.appendChild(b); });
       const add = document.createElement("button");
       add.className = "tile add-tile"; add.style.setProperty("--c", "var(--accent)");
       const plus = document.createElement("span"); plus.className = "plus"; plus.setAttribute("aria-hidden", "true"); plus.textContent = "+";
@@ -2074,7 +2103,10 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     const rows = current && isToday ? list.filter(x => x.live || x.start < chainStart).map(x => x.live ? Object.assign({}, x, { start: chainStart }) : x) : list;
     const logRow = (x, part) => {
       const c = CAT[x.cat] || { name: x.cat, c: "#999" };
-      const r = document.createElement("div"); r.className = "row tap" + (part ? " trip-part" : "");
+      const r = menuEl("div", () => x.live
+        ? [["I-edit", "pencil", openRow], ["Stop", "stop.circle", stopNow, 1]]
+        : [["I-edit", "pencil", openRow], CAT[x.cat] && !CAT[x.cat].hidden ? ["Simulan ulit", "play.fill", () => switchTo(x.cat)] : null, ["Burahin", "trash", () => deleteLog(vk, x.id), 1]]);
+      r.className = "row tap" + (part ? " trip-part" : "");
       const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = c.c;
       const n = document.createElement("div");
       const nn = document.createElement("div"); nn.className = "n"; nn.textContent = part ? (x.sub || c.name) + (x.live ? " · ngayon" : "") : c.name + (x.sub ? " · " + x.sub : "") + (x.live ? " · ngayon" : "");
@@ -2695,15 +2727,16 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     drawAddLog();
     $("add-log-wrap").classList.add("show");
   }
-  $("log-add").addEventListener("click", () => {
+  $("log-add").addEventListener("click", () => openAddLogNow());
+  function openAddLogNow(cat) {
     const now = Date.now(), today = keyOf(now), key = viewDay && viewDay < today ? viewDay : today;
     if (!dayReady(key)) return;
     const list = sessionsFor(key, false), d0 = midnight(new Date(key.replace(/-/g, "/")).getTime());
     // Starts where the last log ended, since that's usually where the missing part is.
     const start = list.length ? list[list.length - 1].end : Math.max(d0, Math.min(now, d0 + DAY) - 30 * MIN);
     const limit = current && key === today ? Math.min(now, current.start) : Math.min(now, d0 + DAY - MIN);
-    openAddLog({ key, start: Math.min(start, limit), end: limit });
-  });
+    openAddLog({ key, cat, start: Math.min(start, limit), end: limit });
+  }
   // Stopping partway through a gap keeps what's been added, and Undo can still take it all back.
   function closeAddLog() {
     const gap = addLog && addLog.gap;
@@ -3311,7 +3344,8 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
         wrap.classList.add("moving"); row.style.transition = "none";
       }
       place(Math.min(0, start.base + dx));
-      wrap.classList.toggle("commit", -x > wrap.offsetWidth * 0.55);
+      const c = -x > wrap.offsetWidth * 0.55; if (c !== wrap.classList.contains("commit")) haptic("light");
+      wrap.classList.toggle("commit", c);
     });
     const end = () => {
       if (!start) return;
