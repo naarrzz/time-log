@@ -1,8 +1,8 @@
 // Cloudflare Worker: serves Firebase's sign-in pages from our own domain.
-// Routes: time.narzangelo.com/__/*  and  pera.narzangelo.com/__/*
+// Routes: time.narzangelo.com/__/*,  pera.narzangelo.com/__/*  and  coach.narzangelo.com/__/*
 // Why: iPhone Safari and home screen apps block Google sign-in when the app and the
 // sign-in page (time-log-110526.firebaseapp.com) are on different sites. With this,
-// both apps set authDomain to their own host and the sign-in page is same-site.
+// the apps set authDomain to their own host and the sign-in page is same-site.
 const FIREBASE = "https://time-log-110526.firebaseapp.com";
 
 export default {
