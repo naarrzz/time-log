@@ -17,6 +17,22 @@ service cloud.firestore {
                   && request.auth.token.email.lower() == email;
       allow read, write: if request.auth != null && request.auth.token.email_verified == true
                          && request.auth.token.email == 'narzangeloalcaide@gmail.com';
+      // The client signs the agreement once: they may add only the "agreement" field, with their typed
+      // full name, a small PNG signature and the server time. Changing or removing it is coach-only.
+      allow update: if request.auth != null && request.auth.token.email_verified == true
+                    && request.auth.token.email.lower() == email
+                    && !('agreement' in resource.data)
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['agreement'])
+                    && request.resource.data.agreement.keys().hasOnly(['fullName', 'signature', 'agreedAt', 'plan', 'payments'])
+                    && request.resource.data.agreement.fullName is string
+                    && request.resource.data.agreement.fullName.size() >= 3
+                    && request.resource.data.agreement.fullName.size() <= 80
+                    && request.resource.data.agreement.signature is string
+                    && request.resource.data.agreement.signature.size() < 300000
+                    && request.resource.data.agreement.signature.matches('data:image/png;base64,.*')
+                    && request.resource.data.agreement.agreedAt == request.time
+                    && request.resource.data.agreement.plan == resource.data.get('plan', '')
+                    && request.resource.data.agreement.payments == resource.data.get('payments', '');
     }
     // meta/* (e.g. the founding-member count) stays server-only: no rule = denied.
   }
