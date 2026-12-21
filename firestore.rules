@@ -35,5 +35,63 @@ service cloud.firestore {
                     && request.resource.data.agreement.payments == resource.data.get('payments', '');
     }
     // meta/* (e.g. the founding-member count) stays server-only: no rule = denied.
+    // Time Log sharing: one doc per person you share with. Only your own app copies into it, and only what you picked
+    // (weekly totals or the full log, minus hidden tiles). users/{uid} stays yours alone.
+    // timeShares/{sid}: { owner, ownerName, guest, guestName, label, invite, inviteExp (ms), join, together,
+    //   view: 'none'|'summary'|'full', hide, cats, copiedSig, created }, with weeks/, days/ and together/ under it.
+    match /timeShares/{sid} {
+      function me() { return request.auth.uid; }
+      function share() { return get(/databases/$(database)/documents/timeShares/$(sid)).data; }
+      function isMember() { return request.auth != null && (me() == share().owner || me() == share().get('guest', null)); }
+      function isShareOwner() { return request.auth != null && me() == share().owner; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      allow get: if request.auth != null && (me() == resource.data.owner || me() == resource.data.get('guest', null));
+      // new share: you own it and nobody has joined yet
+      allow create: if request.auth != null
+        && request.resource.data.owner == me()
+        && request.resource.data.guest == null
+        && request.resource.data.keys().hasOnly(['owner', 'ownerName', 'guest', 'guestName', 'label', 'invite', 'inviteExp',
+             'together', 'view', 'hide', 'cats', 'copiedSig', 'created'])
+        && request.resource.data.view in ['none', 'summary', 'full']
+        && request.resource.data.together is bool;
+      // owner: settings, new links, removing the person. Can't hand it over or put someone else in.
+      allow update: if request.auth != null && resource.data.owner == me()
+        && request.resource.data.owner == me()
+        && (request.resource.data.get('guest', null) == resource.data.get('guest', null) || request.resource.data.get('guest', null) == null)
+        && request.resource.data.view in ['none', 'summary', 'full'];
+      // join with the link: only yourself, with the live code, before it expires, and only if nobody has joined (one use)
+      allow update: if request.auth != null
+        && resource.data.owner != me()
+        && resource.data.get('guest', null) == null
+        && resource.data.get('invite', null) != null
+        && request.resource.data.join == resource.data.invite
+        && resource.data.inviteExp > request.time.toMillis()
+        && changed().hasOnly(['guest', 'guestName', 'join'])
+        && request.resource.data.guest == me()
+        && request.resource.data.guestName is string && request.resource.data.guestName.size() <= 40;
+      // leave: the person shared with takes only themself out
+      allow update: if request.auth != null && resource.data.get('guest', null) == me()
+        && changed().hasOnly(['guest', 'guestName'])
+        && request.resource.data.guest == null && request.resource.data.guestName == null;
+      allow delete: if request.auth != null && resource.data.owner == me();
+
+      // the copies: both can read, only the owner's app writes
+      match /weeks/{wk} {
+        allow read: if isMember();
+        allow write: if isShareOwner();
+      }
+      match /days/{day} {
+        allow read: if isMember();
+        allow write: if isShareOwner();
+      }
+      // Shared time: each of you writes only your own; the owner can clean up all of it
+      match /together/{id} {
+        allow read: if isMember() && share().together == true;
+        allow create: if isMember() && share().together == true && request.resource.data.by == me();
+        allow update: if isMember() && share().together == true && resource.data.by == me() && request.resource.data.by == me();
+        allow delete: if isMember() && (resource.data.by == me() || isShareOwner());
+      }
+    }
   }
 }

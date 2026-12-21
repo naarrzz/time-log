@@ -308,6 +308,9 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 /* Kasabay (secondary) tags */
 .tagrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .tagrow .lbl { font-size: 13px; color: var(--ink-soft); margin-right: 2px; }
+.share-hint { font-size: 13px; margin-top: 6px; }
+.shared-mark { color: var(--accent); font-weight: 600; }
+#who-seg { max-width: 100%; overflow-x: auto; }
 .btn.tag { color: var(--ink); }
 .btn.tag[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .btn.tag:not(.plain)[aria-pressed="true"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: pulse 1.6s ease-in-out infinite; }
@@ -575,10 +578,34 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 
   <!-- LINGGO -->
   <section id="view-week" class="view" hidden>
-    <div style="display:flex;justify-content:center"><div class="seg stat-seg" id="stat-seg" role="group" aria-label="Stats">
+    <div style="display:flex;justify-content:center" id="who-wrap" hidden><div class="seg" id="who-seg" role="group" aria-label="Kaninong stats"></div></div>
+    <div class="cols" id="sv" hidden>
+      <div class="col">
+      <div class="card day-swipe" id="sv-card">
+        <div class="day-nav">
+          <button class="btn" id="sv-prev" aria-label="Nakaraang linggo">‹</button>
+          <h2 id="sv-title">This week</h2>
+          <button class="btn" id="sv-next" aria-label="Susunod na linggo" disabled>›</button>
+        </div>
+        <div class="week" id="sv-days"></div>
+        <p class="empty" id="sv-note" style="margin-top:10px"></p>
+      </div>
+      <div class="card" id="sv-day-card" hidden>
+        <h2 id="sv-day-title"></h2>
+        <div class="rows" id="sv-day-list" style="margin-top:0"></div>
+      </div>
+      </div>
+      <div class="col">
+      <div class="card">
+        <h2 id="sv-totals-title">Saan napunta oras niya?</h2>
+        <div class="rows" id="sv-totals"></div>
+      </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center" id="stat-seg-wrap"><div class="seg stat-seg" id="stat-seg" role="group" aria-label="Stats">
       <button data-v="week" class="on" aria-pressed="true">Week</button><button data-v="month" aria-pressed="false">Month</button>
     </div></div>
-    <div class="cols">
+    <div class="cols" id="stats-cols">
       <div class="col">
       <div class="card" id="week-insight" hidden>
         <p class="insight" id="insight-text"></p>
@@ -661,6 +688,12 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
         </div>
         <div class="chips"><button class="btn" id="watch-connect">Connect watch</button><button class="btn danger" id="watch-revoke">Disconnect watch</button></div>
       </div>
+      <div class="card" id="share-card">
+        <h2>Sharing</h2>
+        <p class="empty" style="margin-bottom:10px" id="share-card-text">I-share ang oras mo sa partner, coach o accountability buddy. Ikaw ang pipili kung gaano karami ang makikita nila.</p>
+        <div class="rows" id="share-list" style="margin-top:0"></div>
+        <div class="chips" style="margin-top:10px"><button class="btn" id="share-add">+ Mag-share</button></div>
+      </div>
       <div class="card">
         <h2>Account</h2>
         <p class="empty" id="acct-who" style="margin-bottom:12px"></p>
@@ -669,7 +702,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.8.1 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.9.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -689,6 +722,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     <p class="empty" id="sheet-sub"></p>
     <div class="tiles" id="sheet-tiles"></div>
     <div class="tagrow" id="sheet-subs" hidden></div>
+    <div class="tagrow" id="sheet-share" hidden></div>
     <div>
       <p class="sub-h" style="margin:0 0 4px">Kasabay</p>
       <div class="rows" id="sheet-kas" style="margin-top:0"></div>
@@ -889,6 +923,62 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   </div>
 </div>
 
+<div class="sheet-wrap" id="share-wrap">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <h3 id="share-title">Mag-share</h3>
+    <p class="empty" id="share-intro"></p>
+    <div id="share-link-box" hidden>
+      <p class="sub-h" style="margin:0 0 8px">Invite link</p>
+      <div class="cat-row" style="grid-template-columns:1fr"><input type="text" id="share-link" readonly aria-label="Invite link"></div>
+      <p class="empty share-hint" id="share-link-hint">Isang tao lang, isang beses lang, valid for 7 days.</p>
+      <div class="chips" style="margin-top:8px"><button class="btn" id="share-copy" type="button">Copy link</button><button class="btn" id="share-send" type="button">Share</button></div>
+    </div>
+    <div id="share-form" style="display:flex;flex-direction:column;gap:14px">
+      <div class="cat-row" style="grid-template-columns:1fr" id="share-label-row">
+        <input type="text" id="share-label" maxlength="40" placeholder="Para kanino? (pangalan)" aria-label="Para kanino?" autocomplete="off">
+      </div>
+      <div>
+        <p class="sub-h" style="margin:0 0 8px">Shared time</p>
+        <div class="seg" id="share-together" role="group" aria-label="Shared time">
+          <button data-v="1" type="button">On</button><button data-v="0" type="button">Off</button>
+        </div>
+        <p class="empty share-hint">Mga log na mamarkahan ninyong Shared (date, gym, chores), makikita ng isa't isa.</p>
+      </div>
+      <div>
+        <p class="sub-h" style="margin:0 0 8px">Makikita nila sa log mo</p>
+        <div class="seg" id="share-view" role="group" aria-label="Makikita nila sa log mo">
+          <button data-v="none" type="button">Wala</button><button data-v="summary" type="button">Weekly summary</button><button data-v="full" type="button">Buong log</button>
+        </div>
+        <p class="empty share-hint" id="share-view-hint"></p>
+      </div>
+      <div id="share-cats-box">
+        <p class="sub-h" style="margin:0 0 8px">Kasama sa share</p>
+        <div class="tagrow" id="share-cats"></div>
+        <p class="empty share-hint">Naka-off = hindi makikita kahit kailan, pati sa Shared time.</p>
+      </div>
+    </div>
+    <p class="sync warn" id="share-err" role="alert" style="margin:0" hidden></p>
+    <div class="chips">
+      <button class="btn danger" id="share-stop" type="button" hidden>Itigil ang sharing</button>
+      <button class="btn" id="share-relink" type="button" hidden>Bagong link</button>
+      <button class="btn" id="share-cancel" type="button">Nvm</button>
+      <button class="btn primary" id="share-save" type="button">Gawa ng invite</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-wrap center" id="join-wrap">
+  <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="join-title" aria-describedby="join-text">
+    <h3 id="join-title">May nag-share sa'yo</h3>
+    <p id="join-text">May nag-imbita sa'yo sa Time Log nila. Pag sumali ka, makikita mo kung ano ang shine-share nila, at pwede kayong mag-Shared time.</p>
+    <p class="sync warn" id="join-err" role="alert" style="margin:0" hidden></p>
+    <div class="chips">
+      <button class="btn" id="join-no" type="button">Wag muna</button>
+      <button class="btn primary" id="join-yes" type="button">Sali</button>
+    </div>
+  </div>
+</div>
+
 <nav class="tabs" id="tabs" hidden><div class="in">
   <span class="tab-glass" id="tab-glass" aria-hidden="true"></span>
   <span class="tab-lens" aria-hidden="true"><span class="tab-lens-box"><span class="tab-lens-row" id="tab-lens-row"></span></span></span>
@@ -994,6 +1084,36 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // The app is written in Taglish. English swaps the words as they reach the screen: whole lines from EN, and lines
   // with a name or a number inside from EN_RE. Tile names and labels are yours, so they never change.
   const EN = {
+    // sharing
+    "Sharing": "Sharing", "I-share ang oras mo sa partner, coach o accountability buddy. Ikaw ang pipili kung gaano karami ang makikita nila.": "Share your time with a partner, coach or accountability buddy. You pick how much they see.",
+    "+ Mag-share": "+ Share", "Mag-share": "Share", "Para kanino? (pangalan)": "Who's it for? (name)", "Para kanino?": "Who's it for?",
+    "Mga log na mamarkahan ninyong Shared (date, gym, chores), makikita ng isa't isa.": "Logs either of you mark Shared (dates, gym, chores) show up for both of you.",
+    "Makikita nila sa log mo": "What they see of your log", "Wala": "Nothing", "Buong log": "Full log", "Kasama sa share": "Included",
+    "Naka-off = hindi makikita kahit kailan, pati sa Shared time.": "Off = never shown, not even in Shared time.",
+    "Isang tao lang, isang beses lang, valid for 7 days.": "One person, one use, good for 7 days.",
+    "Itigil ang sharing": "Stop sharing", "Bagong link": "New link", "Gawa ng invite": "Create invite",
+    "May nag-share sa'yo": "Someone shared with you", "Wag muna": "Not now", "Sali": "Join", "Umalis": "Leave",
+    "May nag-imbita sa'yo sa Time Log nila. Pag sumali ka, makikita mo kung ano ang shine-share nila, at pwede kayong mag-Shared time.": "Someone invited you to their Time Log. Join to see what they share, and to log Shared time together.",
+    "Kaninong stats": "Whose stats", "Ikaw": "You", "Saan napunta oras niya?": "Where'd their time go?",
+    "Shared kay:": "Shared with:", "Shared sa'yo": "Shared with you", "Nasa log mo na": "Already in your log", "Idagdag": "Add", "Idagdag sa log mo": "Add to your log",
+    "Hinihintay pang sumali": "Waiting for them to join", "Expired na ang link": "Link expired", "Nag-share sa'yo": "Shared with you",
+    "Weekly summary niya": "Their weekly summary", "Buong log niya": "Their full log", "Mag-login para maka-share.": "Log in to share.",
+    "Wala silang makikita sa log mo. Shared time lang, kung naka-on.": "They see nothing of your log. Only Shared time, if it's on.",
+    "Total na oras kada tile kada linggo lang. Walang oras ng simula, labels o Kasabay.": "Only total hours per tile per week. No start times, labels or multitasking.",
+    "Bawat log: tile, label, simula at tapos, pati Kasabay. Hindi kasama ang tumatakbo ngayon.": "Every log: tile, label, start and end, plus multitasking. Not the one running now.",
+    "Pili kung ano ang makikita nila. Pwede mo 'tong baguhin kahit kailan.": "Pick what they get to see. You can change it anytime.",
+    "Naka-join na.": "They've joined.", "Hindi pa sumasali.": "Hasn't joined yet.",
+    "Nakikita mo ang buong log niya sa Stats.": "You see their full log in Stats.", "Nakikita mo ang weekly summary niya sa Stats.": "You see their weekly summary in Stats.",
+    "Naka-on ang Shared time: markahan ang log mo na Shared para makita niya.": "Shared time is on: mark a log Shared so they see it too.",
+    "Goods! I-send ang link sa kanya. Pag sumali siya, lalabas siya dito.": "Nice! Send them the link. Once they join, they show up here.",
+    "Goods, updated na ang sharing.": "Sharing updated.", "Pili kahit isa: Shared time, o may makikita sila.": "Pick at least one: Shared time, or something they can see.",
+    "Walang sagot ang server. Kailangan ng internet para dito.": "No answer from the server. This needs internet.",
+    "Hindi nagawa. Subukan ulit mamaya.": "Couldn't do that. Try again later.", "Na-copy na ang link.": "Link copied.",
+    "Okay, tapos na ang sharing.": "Okay, sharing stopped.", "Okay, umalis ka na.": "Okay, you left.",
+    "Mag-login muna para maka-sali sa share.": "Log in first to join.", "Sa'yo 'yang link. I-send mo sa kasama mo.": "That's your own link. Send it to the other person.",
+    "Goods, sumali ka na. Makikita mo sila sa Settings at Stats.": "You're in. Find them in Settings and Stats.",
+    "Hindi gumana ang link. Baka nagamit na, expired na, o mali. Humingi ng bago.": "That link didn't work. It may be used, expired or wrong. Ask for a new one.",
+    "Tap ang isang araw para makita ang logs.": "Tap a day to see its logs.",
     // tabs, titles, buttons
     "Ngayon": "Now", "Kahapon": "Yesterday", "ngayon": "now", "Sandali": "Hang on",
     "So, anong ganap?": "So, whatcha doin'?", "Wala kang ganap?": "Nothing going on?", "Tap ka lang sa baba": "Tap a tile below",
@@ -1110,6 +1230,12 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   };
   // Lines with something inside them. $1, $2… are what's inside; those pass through EN too, so "Kahapon" still becomes "Yesterday".
   const EN_RE = [
+    [/^Kasama si (.+)$/, "With $1"],
+    [/^(\d+ tiles?) naka-tago$/, "$1 hidden"],
+    [/^Saan napunta oras ni (.+)\?$/, "Where'd $1's time go?"],
+    [/^Weekly summary lang ang shine-share ni (.+): total kada tile, walang oras\.$/, "$1 only shares a weekly summary: totals per tile, no times."],
+    [/^Itigil ang sharing kay (.+)\? Mabubura ang mga kopya at Shared time niyo dito\. Hindi gagalaw ang logs mo\.$/, "Stop sharing with $1? The copies and your Shared time here get deleted. Your own logs stay as they are."],
+    [/^Umalis sa share ni (.+)\? Hindi mo na makikita ang shine-share niya\.$/, "Leave $1's share? You won't see what they share anymore."],
     [/^(.+) sa (iPhone|iPad|Mac|Android|Windows|Linux)$/, "$1 on $2"],
     [/^(\d+) ang wala ngayon$/, "$1 missing now"],
     [/^Backup file ng (.+)$/, "Backup file from $1"],
@@ -1269,6 +1395,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     days[key] = sessions;
     kasDays[key] = kasabay;
     if (mode !== "db") { localSave(); return Promise.resolve(); }
+    shareSoon();   // the copies for people you share with follow, a moment later
     // Only the logs that changed go to the server, as "add these" and "remove those". The server applies them on top
     // of whatever the day holds by then, so a device that was offline can't wipe logs another device added meanwhile.
     // Firestore applies this to its on-device cache right away and syncs in order once online.
@@ -1292,7 +1419,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.8.1";
+  const APP_VERSION = "v0.9.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -1975,26 +2102,27 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       b.setAttribute("aria-pressed", on ? "true" : "false");
     });
   }
-  function renderBar(el, list, d0) {
+  function renderBar(el, list, d0, cm) {
+    cm = cm || CAT;
     el.innerHTML = "";
     let cur = d0;
     list.forEach(x => {
       if (x.start > cur) { const g = document.createElement("span"); g.style.width = ((x.start - cur) / DAY * 100) + "%"; el.appendChild(g); }
       const s = document.createElement("span");
       s.style.width = ((x.end - Math.max(x.start, cur)) / DAY * 100) + "%";
-      s.style.background = CAT[x.cat] ? CAT[x.cat].c : "#999";
-      s.title = (CAT[x.cat] ? CAT[x.cat].name : x.cat) + " " + fmtTime(x.start) + "–" + fmtTime(x.end);
+      s.style.background = cm[x.cat] ? cm[x.cat].c : "#999";
+      s.title = (cm[x.cat] ? cm[x.cat].name : x.cat) + " " + fmtTime(x.start) + "–" + fmtTime(x.end);
       el.appendChild(s);
       cur = Math.max(cur, x.end);
     });
   }
-  function totalsRows(el, t, denom, suffix) {
-    suffix = suffix || "% ng naka-log";
+  function totalsRows(el, t, denom, suffix, cm) {
+    suffix = suffix || "% ng naka-log"; cm = cm || CAT;
     el.innerHTML = "";
     const entries = Object.entries(t).sort((a, b) => b[1] - a[1]);
     if (!entries.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "Wala pa. Chill ka pa siguro."; el.appendChild(p); return; }
     entries.forEach(([id, ms]) => {
-      const c = CAT[id] || { name: id, c: "#999" };
+      const c = cm[id] || { name: id, c: "#999" };
       const r = document.createElement("div"); r.className = "row";
       const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = c.c;
       const n = document.createElement("div");
@@ -2112,6 +2240,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       const nn = document.createElement("div"); nn.className = "n"; nn.textContent = part ? (x.sub || c.name) + (x.live ? " · ngayon" : "") : c.name + (x.sub ? " · " + x.sub : "") + (x.live ? " · ngayon" : "");
       const ss = document.createElement("div"); ss.className = "s"; const xk = kasSummary(vk, x);
       ss.textContent = fmtTime(x.start) + " – " + (x.live ? "ngayon" : fmtTime(x.end)) + (xk ? " · Kasabay: " + xk : "");
+      if (!x.live && sharedLogs[x.id]) { ss.append(" · "); const sh = document.createElement("span"); sh.className = "shared-mark"; sh.textContent = "Shared"; ss.appendChild(sh); }
       n.append(nn, ss);
       const v = document.createElement("div"); v.className = "v"; v.textContent = fmtDur(x.end - x.start);
       r.append(dot, n, v);
@@ -2136,11 +2265,14 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       if (g.length > 1 && g.some(x => x.sub)) { tl.appendChild(tripRow(g)); g.forEach(x => tl.appendChild(logRow(x, true))); }
       else g.slice().reverse().forEach(x => tl.appendChild(logRow(x, false)));
     });
+    drawPartnerLogs(tl, vk);
 
     renderGaps();
     renderWeek();
     renderSchedules();
     renderGoals();
+    renderShares();
+    drawWho();
     nativeSync();
   }
   function renderGaps() {
@@ -2508,6 +2640,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     }, x.cat === c.id)));
     drawSheetSubs();
     drawSheetKas();
+    drawSheetShare();
     $("sheet-wrap").classList.add("show");
   }
   function drawSheetSubs() {
@@ -2542,6 +2675,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     $("sheet-tiles").hidden = live;
     $("sheet-delete").hidden = live;
     $("sheet-subs").hidden = true;
+    $("sheet-share").hidden = true;
     $("sheet-err").hidden = true;
   }
   function openLiveSheet() {
@@ -3695,6 +3829,541 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     });
   }
 
+  // ---------- sharing ----------
+  // timeShares/{sid}: one doc per person you share with, { owner, ownerName, guest, guestName, label, invite, inviteExp,
+  // join, together, view: none|summary|full, hide: [tile ids], cats, copiedSig, created }.
+  // Nobody but you ever reads users/{uid}. Your own app copies a trimmed version under the share instead:
+  // weeks/{sunday} (totals per tile, for the summary) or days/{date} (each log, for the full log), never hidden tiles.
+  // together/{uid-logId}: logs either of you marked Shared. Which of your logs are marked lives in state/sharedLogs,
+  // so day docs stay as they are and older versions can't touch it. Rules: the timeShares block in firestore.rules.
+  const SHARE_DAYS = 14, INVITE_DAYS = 7;
+  let shareMe = null, shareIds = [], shareTimer = null, whoView = null, whoSig = "", svOff = 0, svDay = null, svSub = null, svKey = "", svData = {};
+  const shares = {}, shareUnsubs = {}, togetherOf = {}, togetherUnsubs = {};
+  let sharedLogs = {};           // logId -> { k: day, s: [sid] }
+  const shareRef = sid => db.doc("timeShares/" + sid);
+  const randId = n => { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => "abcdefghijkmnpqrstuvwxyz23456789"[b % 32]).join(""); };
+  const sortDeep = x => Array.isArray(x) ? x.map(sortDeep) : x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sortDeep(x[k])])) : x;
+  const stable = x => JSON.stringify(sortDeep(x));
+  const isOwner = s => !!shareMe && s.owner === shareMe.uid;
+  const partnerName = s => isOwner(s) ? (s.guestName || s.label || "Invite") : (s.ownerName || "Kasama");
+  const myName = () => ((shareMe && (shareMe.displayName || (shareMe.email || "").split("@")[0])) || "Ako").slice(0, 40);
+  const sundayOf = key => shiftDay(key, -dowOf(key));
+  const isLoaded = key => mode === "db" && (key >= loadedSince || dayState[key] === "done");
+  const sigOf = s => (s.view || "none") + "|" + (s.hide || []).slice().sort().join(",");
+  const shareStart0 = s => shiftDay(keyOf(s.created || Date.now()), -(SHARE_DAYS - 1));   // copies go back 2 weeks from the invite
+  const shareHashes = (() => { try { return JSON.parse(localStorage.getItem("timelog-sharecopy")) || {}; } catch (e) { return {}; } })();
+  const saveHashes = () => { try { localStorage.setItem("timelog-sharecopy", JSON.stringify(shareHashes)); } catch (e) {} };
+  const FVal = () => firebase.firestore.FieldValue;
+
+  // An invite link (?share=<id>.<code>) waits here through sign-in, including Google's redirect.
+  (() => {
+    const p = new URLSearchParams(location.search).get("share");
+    if (!p) return;
+    try { sessionStorage.setItem("timelog-join", p); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.hash);
+  })();
+  const pendingJoin = () => { try { return sessionStorage.getItem("timelog-join"); } catch (e) { return null; } };
+  const clearJoin = () => { try { sessionStorage.removeItem("timelog-join"); } catch (e) {} };
+
+  function shareStart(user) {
+    shareMe = user;
+    db.doc(root + "/state/shares").onSnapshot(snap => {
+      const b = snap.exists ? snap.data() : null;
+      setShareIds(b && Array.isArray(b.ids) ? b.ids : []);
+    }, () => {});
+    db.doc(root + "/state/sharedLogs").onSnapshot(snap => {
+      sharedLogs = snap.exists ? snap.data() || {} : {};
+      render();
+    }, () => {});
+    maybeJoin();
+    renderShares();
+  }
+  function setShareIds(ids) {
+    shareIds = ids;
+    Object.keys(shareUnsubs).forEach(sid => { if (!ids.includes(sid)) dropShare(sid); });
+    ids.forEach(sid => {
+      if (shareUnsubs[sid]) return;
+      shareUnsubs[sid] = shareRef(sid).onSnapshot(snap => {
+        const s = snap.exists ? snap.data() : null;
+        if (!s && snap.metadata.fromCache) return;   // offline and never seen: wait for the server
+        if (!s || (s.owner !== shareMe.uid && s.guest !== shareMe.uid)) { forgetShare(sid); return; }
+        s.id = sid; shares[sid] = s;
+        watchTogether(s);
+        // Someone joined: the link stops working. (The rules already refuse a second join.)
+        if (isOwner(s) && s.guest && s.invite) shareRef(sid).update({ invite: null }).catch(() => {});
+        shareSoon(); render();
+      }, e => { if (e && e.code === "permission-denied") forgetShare(sid); });
+    });
+    render();
+  }
+  function dropShare(sid) {
+    if (shareUnsubs[sid]) { shareUnsubs[sid](); delete shareUnsubs[sid]; }
+    if (togetherUnsubs[sid]) { togetherUnsubs[sid](); delete togetherUnsubs[sid]; }
+    delete shares[sid]; delete togetherOf[sid];
+    if (whoView === sid) whoView = null;
+  }
+  // Removed, left or stopped: take it off this account's list.
+  function forgetShare(sid) {
+    dropShare(sid);
+    db.doc(root + "/state/shares").set({ ids: FVal().arrayRemove(sid) }, { merge: true }).catch(() => {});
+    render();
+  }
+  function watchTogether(s) {
+    const on = s.together && s.guest;
+    if (!on) { if (togetherUnsubs[s.id]) { togetherUnsubs[s.id](); delete togetherUnsubs[s.id]; } delete togetherOf[s.id]; return; }
+    if (togetherUnsubs[s.id]) return;
+    togetherUnsubs[s.id] = db.collection("timeShares/" + s.id + "/together").onSnapshot(snap => {
+      togetherOf[s.id] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      render();
+    }, () => { delete togetherUnsubs[s.id]; delete togetherOf[s.id]; });
+  }
+
+  // ---------- sharing: the copies (written by your own app, only what the share allows) ----------
+  function shareSoon() {
+    if (mode !== "db" || !shareMe) return;
+    clearTimeout(shareTimer); shareTimer = setTimeout(() => shareFlush().catch(() => {}), 1500);
+  }
+  async function shareFlush() {
+    const today = keyOf(Date.now());
+    for (const s of Object.values(shares)) {
+      if (isOwner(s)) await ownerCopy(s, today).catch(() => {});
+      if (s.together && s.guest) await syncTogether(s).catch(() => {});
+    }
+    // Marked logs that are gone now (deleted, or merged into the one next to them) lose their mark.
+    const gone = Object.keys(sharedLogs).filter(id => { const m = sharedLogs[id]; return m && isLoaded(m.k) && !(days[m.k] || []).some(x => x.id === id); });
+    if (gone.length) {
+      const body = {}; gone.forEach(id => { body[id] = FVal().delete(); delete sharedLogs[id]; });
+      db.doc(root + "/state/sharedLogs").set(body, { merge: true }).catch(() => {});
+    }
+    saveHashes();
+  }
+  function catsFor(hide) {
+    const out = {};
+    CATS.forEach(c => { if (!(hide || []).includes(c.id)) out[c.id] = { name: c.name, c: c.c }; });
+    return out;
+  }
+  const trimLog = x => { const o = { cat: x.cat, start: x.start, end: x.end }; if (x.sub) o.sub = x.sub; return o; };
+  async function clearCopies(sid) {
+    for (const sub of ["days", "weeks"]) {
+      const snap = await db.collection("timeShares/" + sid + "/" + sub).get();
+      if (snap.empty) continue;
+      const b = db.batch(); snap.docs.forEach(d => b.delete(d.ref)); await b.commit();
+    }
+  }
+  async function ownerCopy(s, today) {
+    const sid = s.id, hide = s.hide || [];
+    const cats = catsFor(hide);
+    if (stable(cats) !== stable(s.cats || {})) shareRef(sid).update({ cats }).catch(() => {});
+    if (!s.guest) return;   // nobody to show it to yet
+    const sig = sigOf(s);
+    if (s.copiedSig !== sig) {   // someone new, or new settings: start the copies over
+      await clearCopies(sid);
+      await shareRef(sid).update({ copiedSig: sig });
+      shareHashes[sid] = { sig };
+      return;   // the snapshot of copiedSig runs this again
+    }
+    if (!shareHashes[sid] || shareHashes[sid].sig !== sig) shareHashes[sid] = { sig };
+    const hh = shareHashes[sid], from = shareStart0(s);
+    const keys = [...new Set(Object.keys(days).concat(Object.keys(kasDays)))].filter(k => k >= from && k <= today && isLoaded(k)).sort();
+    const batch = db.batch(); let n = 0;
+    const put = (path, hk, body) => {
+      const h = body ? stable(body) : "0";
+      if (hh[hk] === h) return;
+      if (!body && hh[hk] === undefined) { hh[hk] = h; return; }   // never copied from here: nothing to delete
+      if (body) batch.set(db.doc(path), body); else batch.delete(db.doc(path));
+      hh[hk] = h; n++;
+    };
+    if (s.view === "full") {
+      keys.forEach(k => {
+        const sl = (days[k] || []).filter(x => !hide.includes(x.cat)).map(trimLog);
+        const kl = (kasDays[k] || []).filter(x => !hide.includes(x.cat)).map(x => ({ cat: x.cat, start: x.start, end: x.end }));
+        put("timeShares/" + sid + "/days/" + k, "d" + k, sl.length || kl.length ? { date: k, s: sl, k: kl } : null);
+      });
+    } else if (s.view === "summary") {
+      // A week is copied once every day of it that has happened is on this device, so the totals are whole.
+      for (let wk = sundayOf(from); wk <= today; wk = shiftDay(wk, 7)) {
+        const wkeys = [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(wk, i)).filter(k => k <= today);
+        if (!wkeys.every(isLoaded)) continue;
+        const mins = {};
+        wkeys.forEach(k => (days[k] || []).forEach(x => { if (!hide.includes(x.cat)) mins[x.cat] = (mins[x.cat] || 0) + (x.end - x.start) / MIN; }));
+        Object.keys(mins).forEach(c => { mins[c] = Math.round(mins[c]); if (!mins[c]) delete mins[c]; });
+        put("timeShares/" + sid + "/weeks/" + wk, "w" + wk, Object.keys(mins).length ? { week: wk, mins } : null);
+      }
+    }
+    if (n) await batch.commit();
+  }
+  async function syncTogether(s) {
+    const hk = "t:" + s.id, hh = shareHashes[hk] = shareHashes[hk] || {};
+    const hide = isOwner(s) ? s.hide || [] : [];
+    const batch = db.batch(); let n = 0;
+    Object.entries(sharedLogs).forEach(([logId, m]) => {
+      if (!m || !Array.isArray(m.s) || !m.s.includes(s.id) || !isLoaded(m.k)) return;
+      const x = (days[m.k] || []).find(v => v.id === logId);
+      const ref = db.doc("timeShares/" + s.id + "/together/" + shareMe.uid + "-" + logId);
+      if (!x || hide.includes(x.cat)) { if (hh[logId] !== "0") { batch.delete(ref); hh[logId] = "0"; n++; } return; }
+      const c = CAT[x.cat] || { name: x.cat, c: "#999" };
+      const body = { by: shareMe.uid, byName: myName(), cat: x.cat, name: c.name, color: c.c, date: m.k, start: x.start, end: x.end };
+      if (x.sub) body.sub = x.sub;
+      const h = stable(body);
+      if (hh[logId] !== h) { batch.set(ref, body); hh[logId] = h; n++; }
+    });
+    if (n) await batch.commit();
+  }
+
+  // ---------- sharing: marking a log Shared (in the log's sheet) ----------
+  function shareTargets(x) {
+    return Object.values(shares).filter(s => s.together && s.guest && !(isOwner(s) && (s.hide || []).includes(x.cat)));
+  }
+  function drawSheetShare() {
+    const el = $("sheet-share"); el.innerHTML = "";
+    const x = editing && editing.id !== "live" ? (days[editing.key] || []).find(v => v.id === editing.id) : null;
+    const list = x ? shareTargets(x) : [];
+    el.hidden = !list.length;
+    if (!list.length) return;
+    const lbl = document.createElement("span"); lbl.className = "lbl"; lbl.textContent = "Shared kay:";
+    el.appendChild(lbl);
+    const m = sharedLogs[x.id];
+    list.forEach(s => {
+      const b = document.createElement("button");
+      b.className = "btn tag plain"; b.type = "button"; b.textContent = partnerName(s);
+      b.setAttribute("aria-pressed", m && m.s.includes(s.id) ? "true" : "false");
+      b.addEventListener("click", () => toggleShared(editing.key, x.id, s.id));
+      el.appendChild(b);
+    });
+  }
+  function toggleShared(key, logId, sid) {
+    const m = sharedLogs[logId] || { k: key, s: [] };
+    const on = !m.s.includes(sid);
+    const next = { k: key, s: on ? m.s.concat(sid) : m.s.filter(v => v !== sid) };
+    if (next.s.length) sharedLogs[logId] = next; else delete sharedLogs[logId];
+    db.doc(root + "/state/sharedLogs").set({ [logId]: next.s.length ? next : FVal().delete() }, { merge: true }).catch(onWriteError);
+    if (!on) {
+      db.doc("timeShares/" + sid + "/together/" + shareMe.uid + "-" + logId).delete().catch(() => {});
+      const hh = shareHashes["t:" + sid]; if (hh) { hh[logId] = "0"; saveHashes(); }
+    }
+    haptic("light");
+    drawSheetShare(); render(); shareSoon();
+  }
+  // Their Shared logs for a day, newest first.
+  function partnerLogs(key) {
+    const out = [];
+    Object.entries(togetherOf).forEach(([sid, list]) => list.forEach(t => { if (t.by !== shareMe.uid && t.date === key) out.push(Object.assign({ sid }, t)); }));
+    return out.sort((a, b) => b.start - a.start);
+  }
+  function drawPartnerLogs(el, key) {
+    if (mode !== "db" || !shareMe) return;
+    const list = partnerLogs(key);
+    if (!list.length) return;
+    const h = document.createElement("p"); h.className = "sub-h"; h.style.margin = "14px 0 2px"; h.textContent = "Shared sa'yo";
+    el.appendChild(h);
+    list.forEach(t => {
+      const r = document.createElement("div"); r.className = "row";
+      const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = t.color || "#999";
+      const n = document.createElement("div");
+      const nn = document.createElement("div"); nn.className = "n"; nn.textContent = (t.name || t.cat) + (t.sub ? " · " + t.sub : "");
+      const ss = document.createElement("div"); ss.className = "s";
+      const tt = document.createElement("span"); tt.textContent = fmtTime(t.start) + " – " + fmtTime(t.end);
+      const who = document.createElement("span"); who.textContent = "Kasama si " + (t.byName || "sila");
+      ss.append(tt, " · ", who);
+      n.append(nn, ss);
+      // Already in your log (most of it): nothing to add.
+      const mine = (days[key] || []).reduce((a, v) => a + overlapMs(v, t), 0);
+      const v = document.createElement("div"); v.className = "v";
+      if (mine >= (t.end - t.start) * 0.8) v.textContent = "Nasa log mo na";
+      else {
+        const b = document.createElement("button"); b.className = "btn"; b.type = "button"; b.textContent = "Idagdag";
+        b.addEventListener("click", () => {
+          const own = CAT[t.cat] && !CAT[t.cat].hidden ? t.cat : (shownCats().find(c => c.name.toLowerCase() === String(t.name || "").toLowerCase()) || {}).id;
+          if (!dayReady(key)) return;
+          openAddLog({ key, start: t.start, end: t.end, cat: own || null, title: "Idagdag sa log mo" });
+        });
+        v.appendChild(b);
+      }
+      r.append(dot, n, v); el.appendChild(r);
+    });
+  }
+
+  // ---------- sharing: Settings list and the share sheet ----------
+  function shareParts(s) {
+    const p = [];
+    if (isOwner(s)) {
+      if (!s.guest) p.push(s.invite && s.inviteExp > Date.now() ? "Hinihintay pang sumali" : "Expired na ang link");
+      if (s.together) p.push("Shared time");
+      if (s.view === "summary") p.push("Weekly summary"); else if (s.view === "full") p.push("Buong log");
+      if ((s.hide || []).length) p.push((s.hide.length === 1 ? "1 tile" : s.hide.length + " tiles") + " naka-tago");
+    } else {
+      p.push("Nag-share sa'yo");
+      if (s.together) p.push("Shared time");
+      if (s.view === "summary") p.push("Weekly summary niya"); else if (s.view === "full") p.push("Buong log niya");
+    }
+    return p;
+  }
+  function renderShares() {
+    const el = $("share-list"); el.innerHTML = "";
+    const local = mode !== "db";
+    $("share-add").hidden = local;
+    if (local) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "Mag-login para maka-share."; el.appendChild(p); return; }
+    const list = Object.values(shares).sort((a, b) => (a.created || 0) - (b.created || 0));
+    list.forEach(s => {
+      const r = document.createElement("div"); r.className = "row tap"; r.tabIndex = 0;
+      const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = isOwner(s) ? "var(--accent)" : "var(--ink-soft)";
+      const n = document.createElement("div");
+      const nn = document.createElement("div"); nn.className = "n"; nn.textContent = partnerName(s);
+      const ss = document.createElement("div"); ss.className = "s";
+      shareParts(s).forEach((t, i) => { if (i) ss.append(" · "); const sp = document.createElement("span"); sp.textContent = t; ss.appendChild(sp); });
+      n.append(nn, ss);
+      r.append(dot, n, document.createElement("span"));
+      const open = () => openShare(s.id);
+      r.addEventListener("click", open); r.addEventListener("keydown", e => { if (e.key === "Enter") open(); });
+      el.appendChild(r);
+    });
+  }
+  let shareEdit = null;          // { sid, together, view, hide, guest: true when you're the one shared with }
+  const defaultHide = () => CATS.filter(c => c.id === "intern" || /^work$/i.test(c.name)).map(c => c.id);
+  const VIEW_HINT = {
+    none: "Wala silang makikita sa log mo. Shared time lang, kung naka-on.",
+    summary: "Total na oras kada tile kada linggo lang. Walang oras ng simula, labels o Kasabay.",
+    full: "Bawat log: tile, label, simula at tapos, pati Kasabay. Hindi kasama ang tumatakbo ngayon."
+  };
+  function shareLink(s) { return location.origin + location.pathname + "?share=" + s.id + "." + s.invite; }
+  function openShare(sid) {
+    const s = sid ? shares[sid] : null;
+    $("share-err").hidden = true;
+    if (s && !isOwner(s)) {
+      shareEdit = { sid, guest: true };
+      $("share-title").textContent = partnerName(s);
+      const what = s.view === "full" ? "buong log niya" : s.view === "summary" ? "weekly summary niya" : "";
+      const intro = $("share-intro"); intro.textContent = "";
+      [what ? "Nakikita mo ang " + what + " sa Stats." : "", s.together ? "Naka-on ang Shared time: markahan ang log mo na Shared para makita niya." : ""].filter(Boolean)
+        .forEach((t, i) => { if (i) intro.append(" "); const sp = document.createElement("span"); sp.textContent = t; intro.appendChild(sp); });
+      $("share-form").hidden = true; $("share-link-box").hidden = true; $("share-relink").hidden = true; $("share-save").hidden = true;
+      $("share-stop").hidden = false; $("share-stop").textContent = "Umalis";
+      $("share-cancel").textContent = "Close";
+    } else {
+      shareEdit = { sid, together: s ? !!s.together : true, view: s ? s.view || "none" : "summary", hide: s ? (s.hide || []).slice() : defaultHide() };
+      $("share-title").textContent = s ? partnerName(s) : "Mag-share";
+      $("share-intro").textContent = !s ? "Pili kung ano ang makikita nila. Pwede mo 'tong baguhin kahit kailan." : s.guest ? "Naka-join na." : "Hindi pa sumasali.";
+      $("share-form").hidden = false;
+      $("share-label-row").hidden = !!(s && s.guest);
+      $("share-label").value = s ? s.label || "" : "";
+      drawShareLink();
+      $("share-relink").hidden = !(s && !s.guest);
+      $("share-stop").hidden = !s; $("share-stop").textContent = "Itigil ang sharing";
+      $("share-save").hidden = false; $("share-save").textContent = s ? "Save" : "Gawa ng invite";
+      $("share-cancel").textContent = "Nvm";
+      drawShareForm();
+    }
+    $("share-wrap").classList.add("show");
+  }
+  function drawShareLink() {
+    const s = shareEdit && shareEdit.sid ? shares[shareEdit.sid] : null;
+    const live = s && isOwner(s) && !s.guest && s.invite && s.inviteExp > Date.now();
+    $("share-link-box").hidden = !live;
+    if (live) $("share-link").value = shareLink(s);
+  }
+  function drawShareForm() {
+    const e = shareEdit;
+    $("share-together").querySelectorAll("button").forEach(b => { const on = (b.dataset.v === "1") === e.together; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    $("share-view").querySelectorAll("button").forEach(b => { const on = b.dataset.v === e.view; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+    $("share-view-hint").textContent = VIEW_HINT[e.view];
+    const el = $("share-cats"); el.innerHTML = "";
+    shownCats().forEach(c => {
+      const b = document.createElement("button"); b.className = "btn tag plain"; b.type = "button"; b.textContent = c.name;
+      b.setAttribute("aria-pressed", e.hide.includes(c.id) ? "false" : "true");
+      b.addEventListener("click", () => { e.hide = e.hide.includes(c.id) ? e.hide.filter(v => v !== c.id) : e.hide.concat(c.id); drawShareForm(); });
+      el.appendChild(b);
+    });
+  }
+  $("share-together").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b && shareEdit) { shareEdit.together = b.dataset.v === "1"; drawShareForm(); } });
+  $("share-view").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b && shareEdit) { shareEdit.view = b.dataset.v; drawShareForm(); } });
+  const closeShare = () => { $("share-wrap").classList.remove("show"); shareEdit = null; };
+  $("share-cancel").addEventListener("click", closeShare);
+  $("share-wrap").addEventListener("click", e => { if (e.target.id === "share-wrap") closeShare(); });
+  $("share-add").addEventListener("click", () => openShare(null));
+  const shareFail = text => { $("share-err").textContent = text; $("share-err").hidden = false; };
+  // Writes that need the server's yes (the rules check them), with a time limit so offline doesn't hang the sheet.
+  const serverCommit = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), 12000))]);
+  const shareErr = e => e && e.code === "timeout" ? "Walang sagot ang server. Kailangan ng internet para dito." : "Hindi nagawa. Subukan ulit mamaya.";
+  $("share-save").addEventListener("click", async () => {
+    const e = shareEdit; if (!e || e.guest) return;
+    if (!e.together && e.view === "none") { shareFail("Pili kahit isa: Shared time, o may makikita sila."); return; }
+    const label = $("share-label").value.trim().slice(0, 40);
+    const btn = $("share-save"); btn.disabled = true;
+    try {
+      if (!e.sid) {
+        const sid = randId(20), now = Date.now();
+        const body = { owner: shareMe.uid, ownerName: myName(), guest: null, guestName: null, label, invite: randId(24), inviteExp: now + INVITE_DAYS * DAY,
+          together: e.together, view: e.view, hide: e.hide, cats: catsFor(e.hide), copiedSig: "", created: now };
+        const b = db.batch();
+        b.set(shareRef(sid), body);
+        b.set(db.doc(root + "/state/shares"), { ids: FVal().arrayUnion(sid) }, { merge: true });
+        await serverCommit(b.commit());
+        shares[sid] = Object.assign({ id: sid }, body);
+        if (!shareIds.includes(sid)) setShareIds(shareIds.concat(sid));
+        openShare(sid);
+        $("share-intro").textContent = "Goods! I-send ang link sa kanya. Pag sumali siya, lalabas siya dito.";
+      } else {
+        const s = shares[e.sid]; if (!s) { closeShare(); return; }
+        const up = { together: e.together, view: e.view, hide: e.hide, cats: catsFor(e.hide) };
+        if (!s.guest) up.label = label;
+        await serverCommit(shareRef(e.sid).update(up));
+        closeShare(); showToast("Goods, updated na ang sharing.", []);
+      }
+    } catch (err) { shareFail(shareErr(err)); }
+    btn.disabled = false;
+  });
+  $("share-relink").addEventListener("click", async () => {
+    const e = shareEdit, s = e && shares[e.sid]; if (!s || s.guest) return;
+    try {
+      const up = { invite: randId(24), inviteExp: Date.now() + INVITE_DAYS * DAY };
+      await serverCommit(shareRef(s.id).update(up));
+      Object.assign(s, up); drawShareLink(); renderShares();
+    } catch (err) { shareFail(shareErr(err)); }
+  });
+  $("share-copy").addEventListener("click", () => {
+    const v = $("share-link").value;
+    const done = () => showToast("Na-copy na ang link.", []);
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, () => { $("share-link").select(); document.execCommand("copy"); done(); });
+    else { $("share-link").select(); document.execCommand("copy"); done(); }
+  });
+  $("share-send").addEventListener("click", () => {
+    const v = $("share-link").value;
+    if (navigator.share) navigator.share({ title: "Time Log", text: "Sali ka sa Time Log ko:", url: v }).catch(() => {});
+    else $("share-copy").click();
+  });
+  $("share-stop").addEventListener("click", async () => {
+    const e = shareEdit, s = e && shares[e.sid]; if (!s) return;
+    const mine = isOwner(s);
+    if (!confirm(mine ? "Itigil ang sharing kay " + partnerName(s) + "? Mabubura ang mga kopya at Shared time niyo dito. Hindi gagalaw ang logs mo." : "Umalis sa share ni " + partnerName(s) + "? Hindi mo na makikita ang shine-share niya.")) return;
+    try {
+      const mineT = (togetherOf[s.id] || []).filter(t => t.by === shareMe.uid || mine);
+      if (mineT.length) { const b = db.batch(); mineT.forEach(t => b.delete(db.doc("timeShares/" + s.id + "/together/" + t.id))); await serverCommit(b.commit()); }
+      if (mine) {
+        await serverCommit(clearCopies(s.id));
+        await serverCommit(shareRef(s.id).delete());
+      } else {
+        await serverCommit(shareRef(s.id).update({ guest: null, guestName: null }));
+      }
+      delete shareHashes[s.id]; delete shareHashes["t:" + s.id]; saveHashes();
+      forgetShare(s.id);
+      closeShare(); showToast(mine ? "Okay, tapos na ang sharing." : "Okay, umalis ka na.", []);
+    } catch (err) { shareFail(shareErr(err)); }
+  });
+
+  // ---------- sharing: joining from an invite link ----------
+  function maybeJoin() {
+    const p = pendingJoin(); if (!p) return;
+    if (mode !== "db") { showToast("Mag-login muna para maka-sali sa share.", []); return; }
+    const [sid, code] = p.split(".");
+    if (!sid || !code) { clearJoin(); return; }
+    if (shares[sid] && isOwner(shares[sid])) { clearJoin(); showToast("Sa'yo 'yang link. I-send mo sa kasama mo.", []); return; }
+    $("join-err").hidden = true;
+    $("join-yes").disabled = false;
+    $("join-wrap").classList.add("show");
+  }
+  $("join-no").addEventListener("click", () => { clearJoin(); $("join-wrap").classList.remove("show"); });
+  $("join-yes").addEventListener("click", async () => {
+    const p = pendingJoin(); if (!p) { $("join-wrap").classList.remove("show"); return; }
+    const [sid, code] = p.split(".");
+    $("join-yes").disabled = true;
+    try {
+      const b = db.batch();
+      b.update(shareRef(sid), { guest: shareMe.uid, guestName: myName(), join: code });
+      b.set(db.doc(root + "/state/shares"), { ids: FVal().arrayUnion(sid) }, { merge: true });
+      await serverCommit(b.commit());
+      clearJoin();
+      $("join-wrap").classList.remove("show");
+      if (!shareIds.includes(sid)) setShareIds(shareIds.concat(sid));
+      showToast("Goods, sumali ka na. Makikita mo sila sa Settings at Stats.", []);
+    } catch (err) {
+      $("join-yes").disabled = false;
+      $("join-err").textContent = err && err.code === "timeout" ? "Walang sagot ang server. Kailangan ng internet para dito." : "Hindi gumana ang link. Baka nagamit na, expired na, o mali. Humingi ng bago.";
+      $("join-err").hidden = false;
+    }
+  });
+
+  // ---------- sharing: their stats (Stats tab, "Ikaw | name") ----------
+  function drawWho() {
+    const list = mode === "db" ? Object.values(shares).filter(s => !isOwner(s) && (s.view === "summary" || s.view === "full")) : [];
+    if (whoView && !list.some(s => s.id === whoView)) whoView = null;
+    $("who-wrap").hidden = !list.length;
+    const sig = list.map(s => s.id + ":" + partnerName(s)).join("|") + "|" + whoView;
+    if (sig !== whoSig) {
+      whoSig = sig;
+      const seg = $("who-seg"); seg.innerHTML = "";
+      [{ id: null, name: "Ikaw" }].concat(list.map(s => ({ id: s.id, name: partnerName(s) }))).forEach(o => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = o.name;
+        const on = o.id === whoView; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.addEventListener("click", () => { whoView = o.id; svOff = 0; svDay = null; render(); });
+        seg.appendChild(b);
+      });
+    }
+    $("sv").hidden = !whoView; $("stats-cols").hidden = !!whoView; $("stat-seg-wrap").hidden = !!whoView;
+    if (!whoView) { if (svSub) { svSub(); svSub = null; svKey = ""; } return; }
+    drawSv(shares[whoView]);
+  }
+  function drawSv(s) {
+    const today = keyOf(Date.now()), wk = shiftDay(sundayOf(today), -7 * svOff), keys = [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(wk, i));
+    const full = s.view === "full", name = partnerName(s), cm = s.cats || {};
+    const key = s.id + "|" + s.view + "|" + wk;
+    if (key !== svKey) {
+      if (svSub) svSub();
+      svKey = key; svData = {};
+      const done = () => { if (svKey === key) render(); };
+      svSub = full
+        ? db.collection("timeShares/" + s.id + "/days").where("date", ">=", wk).limit(7).onSnapshot(snap => { svData = {}; snap.docs.forEach(d => { if (d.id <= keys[6]) svData[d.id] = d.data(); }); done(); }, () => {})
+        : db.doc("timeShares/" + s.id + "/weeks/" + wk).onSnapshot(snap => { svData = snap.exists ? snap.data() : {}; done(); }, () => {});
+    }
+    $("sv-title").textContent = svOff ? dayLabel(keys[0]).split(", ")[1] + " – " + dayLabel(keys[6]).split(", ")[1] : "This week";
+    $("sv-next").disabled = !svOff;
+    $("sv-prev").disabled = keys[0] <= sundayOf(shareStart0(s));
+    $("sv-totals-title").textContent = "Saan napunta oras ni " + name + "?";
+    const wrap = $("sv-days"); wrap.innerHTML = "";
+    const all = {};
+    if (full) {
+      keys.forEach(k => {
+        const d = document.createElement("div"); d.className = "d"; d.textContent = dayLabel(k).split(",")[0];
+        const bar = document.createElement("div"); bar.className = "bar"; bar.style.height = "16px";
+        const h = document.createElement("div"); h.className = "h";
+        if (k <= today) {
+          const list = ((svData[k] || {}).s || []).slice().sort((a, b) => a.start - b.start);
+          const fill = document.createElement("div"); fill.className = "bar-fill"; bar.appendChild(fill);
+          renderBar(fill, list, midnight(new Date(k.replace(/-/g, "/")).getTime()), cm);
+          list.forEach(x => { all[x.cat] = (all[x.cat] || 0) + (x.end - x.start); });
+          h.textContent = fmtHrs(list.reduce((a, x) => a + (x.end - x.start), 0));
+          [d, bar].forEach(el => el.addEventListener("click", () => { svDay = svDay === k ? null : k; render(); }));
+        }
+        wrap.append(d, bar, h);
+      });
+    } else Object.entries(svData.mins || {}).forEach(([c, m]) => { all[c] = m * MIN; });
+    wrap.hidden = !full;
+    $("sv-note").textContent = full ? "Tap ang isang araw para makita ang logs." : "Weekly summary lang ang shine-share ni " + name + ": total kada tile, walang oras.";
+    totalsRows($("sv-totals"), all, Object.values(all).reduce((a, v) => a + v, 0), undefined, cm);
+    const dc = $("sv-day-card");
+    dc.hidden = !(full && svDay && keys.includes(svDay));
+    if (!dc.hidden) {
+      $("sv-day-title").textContent = dayLabel(svDay);
+      const el = $("sv-day-list"); el.innerHTML = "";
+      const b = svData[svDay] || {}, list = (b.s || []).slice().sort((a, c) => c.start - a.start);
+      if (!list.length) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "Walang naka-log dito."; el.appendChild(p); }
+      list.forEach(x => {
+        const c = cm[x.cat] || { name: x.cat, c: "#999" };
+        const r = document.createElement("div"); r.className = "row";
+        const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = c.c;
+        const n = document.createElement("div");
+        const nn = document.createElement("div"); nn.className = "n"; nn.textContent = c.name + (x.sub ? " · " + x.sub : "");
+        const ss = document.createElement("div"); ss.className = "s";
+        const kas = (b.k || []).filter(k => overlapMs(k, x) >= MIN).map(k => (cm[k.cat] || { name: k.cat }).name);
+        ss.textContent = fmtTime(x.start) + " – " + fmtTime(x.end) + (kas.length ? " · Kasabay: " + [...new Set(kas)].join(", ") : "");
+        n.append(nn, ss);
+        const v = document.createElement("div"); v.className = "v"; v.textContent = fmtDur(x.end - x.start);
+        r.append(dot, n, v); el.appendChild(r);
+      });
+    }
+  }
+  $("sv-prev").addEventListener("click", () => { svOff++; svDay = null; render(); });
+  $("sv-next").addEventListener("click", () => { if (svOff) { svOff--; svDay = null; render(); } });
+
   // ---------- boot ----------
   render();
   setInterval(() => {
@@ -3729,6 +4398,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     $("acct-who").textContent = "Walang account. Nasa browser lang na 'to ang logs mo.";
     $("signout-btn").textContent = "Bumalik sa login";
     $("watch-card").hidden = true;
+    renderShares(); maybeJoin();
   }
 
   // Sync status comes from both listeners. Metadata changes are on so it updates when the phone reconnects.
@@ -3757,6 +4427,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     $("acct-who").textContent = "Naka-login bilang " + user.email + ".";
     $("watch-card").hidden = false;
     const live = { includeMetadataChanges: true };
+    shareStart(user);
     const since = keyOf(Date.now() - 13 * DAY);
     loadedSince = since;
     // The oldest day with logs decides when weeks start on Sunday. Only the last 2 weeks are kept in memory.
@@ -3777,7 +4448,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       snap.docChanges().forEach(ch => { if (ch.type === "removed") { delete days[ch.doc.id]; delete kasDays[ch.doc.id]; delete base[ch.doc.id]; } });
       if (!snap.metadata.fromCache) snap.docs.forEach(d => { if (normalizeDay(d.id)) saveDay(d.id); });
       syncMeta.days = snap.metadata; showSync();
-      render();
+      render(); shareSoon();
     }, onListenError);
     db.doc(root + "/state/current").onSnapshot(live, snap => {
       current = parseCurrent(snap.exists ? snap.data() : null);
@@ -3792,7 +4463,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
         db.collection(root + "/days").limit(1).get({ source: "server" }).then(q => { if (q.empty && !current) openQuiz(); }).catch(() => { quizChecked = false; });
       }
       syncMeta.cats = snap.metadata; showSync();
-      render();
+      render(); shareSoon();
     }, onListenError);
     db.doc(root + "/state/goals").onSnapshot(live, snap => {
       const b = snap.exists ? snap.data() : null;
