@@ -10,6 +10,55 @@ service cloud.firestore {
     match /entitlements/{userId} {
       allow read: if request.auth != null && request.auth.uid == userId;
     }
+    // Punla Household: a partner shares only the expenses and bills marked Shared. See pera/docs/household-firestore.rules.
+    // households/{hid}: { owner, members: [uid] (max 6), names: {uid: name}, invite, inviteExp, inviteN, join, created }
+    // with entries/ (trimmed copies of Shared expenses and settle-ups) and bills/ (shared bills) under it.
+    match /households/{hid} {
+      function me() { return request.auth.uid; }
+      function isMember() { return request.auth != null && me() in get(/databases/$(database)/documents/households/$(hid)).data.members; }
+      function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      allow get: if request.auth != null && me() in resource.data.members;
+      // new household: you are its owner and only member
+      allow create: if request.auth != null
+        && request.resource.data.owner == me()
+        && request.resource.data.members == [me()]
+        && request.resource.data.keys().hasOnly(['owner', 'members', 'names', 'invite', 'inviteExp', 'inviteN', 'created']);
+      // owner: invites, names, removing people; never hands the household to someone else
+      allow update: if request.auth != null && resource.data.owner == me()
+        && request.resource.data.owner == me()
+        && me() in request.resource.data.members
+        && request.resource.data.members.size() <= 6;
+      // join with the invite link: adds only yourself, with the live code, before it expires, once per invite
+      allow update: if request.auth != null
+        && !(me() in resource.data.members)
+        && resource.data.get('invite', null) != null
+        && request.resource.data.join == resource.data.invite
+        && resource.data.inviteExp > request.time
+        && resource.data.members.size() == resource.data.get('inviteN', 1)
+        && changed().hasOnly(['members', 'names', 'join'])
+        && request.resource.data.members == resource.data.members.concat([me()])
+        && request.resource.data.members.size() <= 6
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()]);
+      // leave: a member (not the owner) takes only themself out
+      allow update: if request.auth != null && me() in resource.data.members && resource.data.owner != me()
+        && changed().hasOnly(['members', 'names'])
+        && request.resource.data.members.toSet() == resource.data.members.toSet().difference([me()].toSet())
+        && !(me() in request.resource.data.names);
+      // stop sharing: the owner deletes it (the app deletes entries/ and bills/ first)
+      allow delete: if request.auth != null && resource.data.owner == me();
+
+      match /entries/{id} {
+        allow read: if isMember();
+        allow create: if isMember() && request.resource.data.by == me();
+        allow update: if isMember() && resource.data.by == me() && request.resource.data.by == me();
+        allow delete: if isMember() && (resource.data.by == me()
+          || get(/databases/$(database)/documents/households/$(hid)).data.owner == me());
+      }
+      match /bills/{id} {
+        allow read, write: if isMember();
+      }
+    }
     // Coaching client portal (coach.narzangelo.com/portal): doc id = the client's Gmail, lowercase.
     // A client reads only their own doc (verified Google email). Only the coach reads and writes all of them.
     match /coachClients/{email} {
