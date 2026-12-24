@@ -82,6 +82,16 @@ service cloud.firestore {
                     && request.resource.data.agreement.agreedAt == request.time
                     && request.resource.data.agreement.plan == resource.data.get('plan', '')
                     && request.resource.data.agreement.payments == resource.data.get('payments', '');
+      // The client ticks setup steps: only the "todo" map (step -> time), only the known steps.
+      // "ok" (Narz checked it himself) stays coach-only, so a client can't confirm their own steps.
+      allow update: if request.auth != null && request.auth.token.email_verified == true
+                    && request.auth.token.email.lower() == email
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['todo'])
+                    && request.resource.data.todo.keys().hasOnly(['lyfta', 'follow', 'food', 'sheet'])
+                    && request.resource.data.todo.get('lyfta', request.time) is timestamp
+                    && request.resource.data.todo.get('follow', request.time) is timestamp
+                    && request.resource.data.todo.get('food', request.time) is timestamp
+                    && request.resource.data.todo.get('sheet', request.time) is timestamp;
     }
     // Portal sign-up requests: someone signs in who isn't a client yet, and the page leaves their Google name here.
     // They may create only their own (once, name + server time); only the coach reads and deletes them.
