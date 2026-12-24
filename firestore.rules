@@ -83,6 +83,18 @@ service cloud.firestore {
                     && request.resource.data.agreement.plan == resource.data.get('plan', '')
                     && request.resource.data.agreement.payments == resource.data.get('payments', '');
     }
+    // Portal sign-up requests: someone signs in who isn't a client yet, and the page leaves their Google name here.
+    // They may create only their own (once, name + server time); only the coach reads and deletes them.
+    match /coachRequests/{email} {
+      allow create: if request.auth != null && request.auth.token.email_verified == true
+                    && request.auth.token.email.lower() == email
+                    && request.resource.data.keys().hasOnly(['name', 'requestedAt'])
+                    && request.resource.data.name is string
+                    && request.resource.data.name.size() <= 80
+                    && request.resource.data.requestedAt == request.time;
+      allow read, delete: if request.auth != null && request.auth.token.email_verified == true
+                          && request.auth.token.email == 'narzangeloalcaide@gmail.com';
+    }
     // meta/* (e.g. the founding-member count) stays server-only: no rule = denied.
     // Time Log sharing: one doc per person you share with. Only your own app copies into it, and only what you picked
     // (weekly totals or the full log, minus hidden tiles). users/{uid} stays yours alone.
