@@ -356,6 +356,27 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 .live-actions { grid-column: 2 / -1; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
 .ask-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ask-row .ask { margin: 0; }
+/* Keyboard: the hints show where there is a mouse, or once a real key is pressed (an iPad with a keyboard) */
+.kb-only { display: none; }
+@media (hover: hover) and (pointer: fine) { .kb-only { display: revert; } }
+.kb .kb-only { display: revert; }
+kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text-align: center; background: var(--fill); color: inherit; border-radius: 6px; padding: 5px 6px; }
+.btn kbd { margin-left: 4px; padding: 3px 5px; min-width: 18px; }
+.sheet-wrap.qs-wrap { align-items: flex-start; padding: max(12vh, calc(16px + env(safe-area-inset-top))) 16px 16px; }
+.qs-wrap .sheet { border-radius: 22px; padding: 10px; gap: 6px; max-height: 76%; }
+.qs-wrap #qs-in { font: 400 19px var(--body); color: var(--ink); background: none; border: 0; outline: 0; padding: 12px 10px; width: 100%; }
+.qs-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 12px; align-items: center; padding: 11px 12px; border-radius: 12px; cursor: pointer; }
+.qs-row .dot { width: 10px; height: 10px; border-radius: 50%; }
+.qs-row .n { font-weight: 500; overflow-wrap: anywhere; }
+.qs-row .v { color: var(--ink-soft); font-size: 13px; }
+.qs-row[aria-selected="true"] { background: var(--fill); }
+.qs-none { color: var(--ink-soft); margin: 0; padding: 10px 12px 14px; }
+.kb-cols { display: grid; gap: 18px 28px; }
+.kb-cols h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.kb-grid { display: grid; grid-template-columns: auto 1fr; gap: 9px 14px; align-items: center; font-size: 15px; }
+.kb-grid > span:nth-child(odd) { white-space: nowrap; color: var(--ink-soft); font-size: 13px; }
+.kb-grid kbd { color: var(--ink); }
+@media (min-width: 740px) { .kb-cols { grid-template-columns: 1fr 1fr; } #kb-wrap .sheet { width: min(640px, 100%); } }
 /* Edit log times */
 .time-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
 .time-row label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-soft); }
@@ -547,7 +568,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       <div class="tagrow" id="live-subs" hidden></div>
       <div class="tagrow" id="live-tags" hidden></div>
       <div>
-        <div class="ask-row"><p class="ask">So, anong ganap?</p><button class="btn" id="cats-edit">Edit tiles</button></div>
+        <div class="ask-row"><p class="ask">So, anong ganap?</p><div class="chips"><button class="btn kb-only" id="qs-open" type="button"><span>Quick start</span> <kbd>N</kbd></button><button class="btn" id="cats-edit">Edit tiles</button></div></div>
         <div class="tiles" id="tiles"></div>
       </div>
       </div>
@@ -694,6 +715,11 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
         <p class="empty" style="margin-bottom:10px">Mag-start ng tile kahit di mo binubuksan ang Time Log.</p>
         <div class="rows" id="sc-list" style="margin-top:0"></div>
       </div>
+      <div class="card kb-only">
+        <h2>Keyboard</h2>
+        <p class="empty" style="margin-bottom:10px">Mag-start, mag-stop at lumipat ng page nang walang mouse.</p>
+        <div class="chips"><button class="btn" id="kb-open" type="button"><span>Tingnan ang shortcuts</span> <kbd>?</kbd></button></div>
+      </div>
       <div class="card">
         <h2>Data</h2>
         <div class="chips">
@@ -728,7 +754,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.10.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.11.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1029,6 +1055,44 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   </div>
 </div>
 
+<div class="sheet-wrap qs-wrap" id="qs-wrap">
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Quick start">
+    <input type="text" id="qs-in" role="combobox" aria-expanded="true" aria-controls="qs-list" aria-autocomplete="list" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" placeholder="Anong ganap? Gaya ng gym o kain 15m" aria-label="Anong ganap? Gaya ng gym o kain 15m">
+    <div id="qs-list" role="listbox" aria-label="Quick start"></div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="kb-wrap">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="kb-title">
+    <h3 id="kb-title">Keyboard shortcuts</h3>
+    <div class="kb-cols">
+      <section><h4>Kahit saan</h4><div class="kb-grid">
+        <span><kbd>N</kbd> <kbd>/</kbd></span><span>Quick start: mag-start ng tile o lumipat</span>
+        <span><kbd>S</kbd></span><span>Stop</span>
+        <span><kbd>U</kbd> <kbd>⌘Z</kbd></span><span>Undo</span>
+        <span><kbd>Esc</kbd></span><span>Isara</span>
+        <span><kbd>?</kbd></span><span>Itong list</span>
+      </div></section>
+      <section><h4>Lumipat</h4><div class="kb-grid">
+        <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></span><span>Ngayon, Gaps, Stats, Settings</span>
+        <span><kbd>←</kbd> <kbd>→</kbd></span><span>Ibang araw o linggo</span>
+        <span><kbd>T</kbd></span><span>Balik sa today</span>
+      </div></section>
+      <section><h4>Logs</h4><div class="kb-grid">
+        <span><kbd>A</kbd></span><span>Add log</span>
+        <span><kbd>E</kbd></span><span>Palitan ang start ng tumatakbo</span>
+      </div></section>
+      <section><h4>Sa Quick start, ganito mag-type</h4><div class="kb-grid">
+        <span><kbd>gym</kbd></span><span>Start ng Gym</span>
+        <span><kbd>gym push</kbd></span><span>May kasama nang label</span>
+        <span><kbd>kain 15m</kbd></span><span>15 mins na mula nang nag-start</span>
+        <span><kbd>dec 20</kbd></span><span>Buksan ang araw na 'yon</span>
+      </div></section>
+    </div>
+    <div class="chips"><button class="btn primary" id="kb-close" type="button">Got it</button></div>
+  </div>
+</div>
+
 <div class="sheet-wrap center" id="join-wrap">
   <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="join-title" aria-describedby="join-text">
     <h3 id="join-title">May nag-share sa'yo</h3>
@@ -1184,6 +1248,15 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     "Na-delete na ang account mo.": "Your account is deleted.", "Na-delete na ang Time Log data mo. Pwede ka pa ring mag-login.": "Your Time Log data is deleted. You can still log in.",
     "Na-delete na ang data sa browser na 'to.": "The data in this browser is deleted.",
     "Na-delete ang data mo sa ibang device. Magre-refresh ito…": "Your data was deleted on another device. Refreshing…",
+    // keyboard
+    "Mag-start, mag-stop at lumipat ng page nang walang mouse.": "Start, stop and get around without the mouse.",
+    "Tingnan ang shortcuts": "See the shortcuts", "Anong ganap? Gaya ng gym o kain 15m": "What are you up to? Like gym or kain 15m",
+    "Kahit saan": "Anywhere", "Quick start: mag-start ng tile o lumipat": "Quick start: start a tile or go somewhere", "Isara": "Close", "Itong list": "This list",
+    "Lumipat": "Go to", "Ngayon, Gaps, Stats, Settings": "Now, Gaps, Stats, Settings", "Ibang araw o linggo": "Another day or week", "Balik sa today": "Back to today",
+    "Palitan ang start ng tumatakbo": "Change when the running one started", "Sa Quick start, ganito mag-type": "In Quick start, type it like this",
+    "Start ng Gym": "Starts Gym", "May kasama nang label": "With a label", "15 mins na mula nang nag-start": "Started 15 mins ago", "Buksan ang araw na 'yon": "Opens that day",
+    "Tumatakbo na": "Running", "Buksan": "Open", "Walang ganyan. Tile, page o date ang pwede.": "Nothing like that. Try a tile, a page or a date.",
+    "Walang ma-undo.": "Nothing to undo.", "Walang tumatakbo.": "Nothing's running.", "Naibalik na.": "Undone.",
     // sharing
     "Sharing": "Sharing", "I-share ang oras mo sa partner, coach o accountability buddy. Ikaw ang pipili kung gaano karami ang makikita nila.": "Share your time with a partner, coach or accountability buddy. You pick how much they see.",
     "+ Mag-share": "+ Share", "Mag-share": "Share", "Para kanino? (pangalan)": "Who's it for? (name)", "Para kanino?": "Who's it for?",
@@ -1345,6 +1418,8 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     [/^Goods, nadagdag na sa (.+)\.$/, "Done, added to $1."],
     [/^(\d+) Kasabay$/, "$1 multitasking"],
     [/^(\d+) mins na$/, "$1 mins ago"],
+    [/^Start, (.+) na$/, "Start, $1 ago"],
+    [/^Tumatakbo na ang (.+)\.$/, "$1 is already running."],
     [/^Okay, tapos na ang side quest na (.+)\.$/, "Side quest complete: $1."],
     [/^(.+) \+ (.+)\? Multitasker ka ah\.$/, "$1 + $2? Look at you multitasking."],
     [/^Tapos na ang (.+)\. Nice\.$/, "$1, done. Nice."],
@@ -1523,7 +1598,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.10.0";
+  const APP_VERSION = "v0.11.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -2009,7 +2084,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     haptic("success");
     showToast(text, []);
     const chips = $("toast-chips"), b = document.createElement("button");
-    b.className = "btn"; b.textContent = "Undo";
+    b.className = "btn"; b.textContent = "Undo"; b.dataset.undo = "1";
     b.addEventListener("click", () => { hideToast(); undo(); render(); });
     chips.appendChild(b); chips.hidden = false;
     clearTimeout(toastTimer);
@@ -4601,6 +4676,168 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
   $("sv-prev").addEventListener("click", () => { svOff++; svDay = null; render(); });
   $("sv-next").addEventListener("click", () => { if (svOff) { svOff--; svDay = null; render(); } });
+
+  // ---------- keyboard (a real one: nothing here runs while typing in a field) ----------
+  // No key a browser already uses: plain letters only, and ⌘Z / Ctrl+Z just when there's something to undo.
+  // Undo for what was done by key: only while the logs are still exactly as that key left them.
+  let keyUndo = null;
+  const logsNow = keys => JSON.stringify([current, keys.map(k => [days[k] || [], kasDays[k] || []])]);
+  function byKey(from, fn) {
+    const before = snapshotLogs(from, Date.now() + 1);
+    fn();
+    const keys = Object.keys(before.days);
+    keyUndo = { before, keys, now: logsNow(keys), chip: undoChip() };
+  }
+  const undoChip = () => $("toast").classList.contains("show") ? [...$("toast-chips").children].find(b => b.dataset.undo) || null : null;
+  const canUndoKey = () => !!keyUndo && logsNow(keyUndo.keys) === keyUndo.now;
+  function undoKey() {
+    // An Undo on screen that came later goes first. One from the key itself only covers part of what the key did.
+    const chip = undoChip();
+    if (chip && !(canUndoKey() && keyUndo.chip === chip)) { keyUndo = null; chip.click(); return true; }
+    if (!canUndoKey()) return false;
+    const u = keyUndo; keyUndo = null;
+    restoreLogs(u.before); lastSwitch = null; render(); showToast("Naibalik na.", []);
+    return true;
+  }
+  function keyStop() {
+    if (!current) { showToast("Walang tumatakbo.", []); return; }
+    byKey(current.start, stopNow);
+  }
+  function keyStart(cat, sub, mins) {
+    if (current && current.cat === cat) {   // tapping it would stop it, which isn't what was typed
+      if (sub && current.sub !== sub) byKey(current.start, () => pickSub(sub));
+      else showToast("Tumatakbo na ang " + CAT[cat].name + ".", []);
+      return;
+    }
+    const now = Date.now();
+    byKey(Math.min(now - mins * MIN, current ? current.start : now), () => {
+      switchTo(cat);
+      if (sub) { current.sub = sub; saveCurrent(); render(); }
+      if (mins) backdate(mins);
+    });
+  }
+
+  // ---------- quick start: type a tile (with a label or how long ago), a page or a date ----------
+  let qsRows = [], qsAt = 0;
+  const flat = t => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  // Every typed word has to start a word of the name. Lower is a better match.
+  const rank = (name, q) => {
+    const n = flat(name), words = n.split(" ");
+    if (!q) return 1;
+    if (n === q) return 0;
+    if (n.startsWith(q)) return 1;
+    return q.split(" ").every(w => words.some(x => x.startsWith(w))) ? 2 : -1;
+  };
+  function qsDate(text) {
+    const today = keyOf(Date.now()), t = text.trim().toLowerCase();
+    if (/^(today|ngayon)$/.test(t)) return today;
+    if (/^(yesterday|kahapon)$/.test(t)) return shiftDay(today, -1);
+    let y = Number(today.slice(0, 4)), m = 0, d = 0, x;
+    if ((x = /^([a-z]{3,9})\.? (\d{1,2})$/.exec(t))) { m = MON.findIndex(v => x[1].startsWith(v.toLowerCase())) + 1; d = +x[2]; }
+    else if ((x = /^(\d{1,2})[/-](\d{1,2})$/.exec(t))) { m = +x[1]; d = +x[2]; }
+    else if ((x = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t))) { y = +x[1]; m = +x[2]; d = +x[3]; }
+    if (!m || !d) return "";
+    let k = y + "-" + pad(m) + "-" + pad(d);
+    if (k > today && !/^\d{4}-/.test(t)) k = (y - 1) + k.slice(4);   // "dec 30" on the 26th means last year's
+    return k <= today && keyOf(new Date(k.replace(/-/g, "/")).getTime()) === k ? k : "";
+  }
+  function qsFind(text) {
+    let mins = 0;
+    const bare = text.replace(/(?:^|\s)(\d{1,3})\s?(m|mins?|h|hrs?|hours?|oras)(?:\s+(?:ago|na))?\s*$/i, (_, n, u) => { mins = Math.min(12 * 60, n * (/^m/i.test(u) ? 1 : 60)); return ""; });
+    const q = flat(bare), out = [], order = nextTiles();
+    if (text.trim() && !q && !mins) return [];
+    shownCats().forEach(c => {
+      const place = order.indexOf(c.id) < 0 ? 99 : order.indexOf(c.id), running = !!current && current.cat === c.id;
+      const add = (r, sub) => out.push({ r: r * 100 + place, dot: c.c, name: c.name + (sub ? " · " + sub : ""), hint: running && (!sub || current.sub === sub) ? "Tumatakbo na" : mins && !running ? "Start, " + fmtDur(mins * MIN) + " na" : "Start", run: () => keyStart(c.id, sub, mins) });
+      const r = rank(c.name, q);
+      if (r >= 0) add(r);
+      if (q) subsOf(c).forEach(s => { const both = rank(c.name + " " + s, q), own = rank(s, q); if (own >= 0) add(own + 3, s); else if (both >= 0 && r < 0) add(both + 2, s); });
+    });
+    if (q && !mins) {
+      Object.keys(tabs).forEach(k => { const label = $("tab-" + k).querySelector(".tl").textContent, r = rank(label, q); if (r >= 0) out.push({ r: r * 100 + 250, name: label, hint: "Buksan", run: () => $("tab-" + k).click() }); });
+      const day = qsDate(bare);
+      if (day) out.push({ r: 90, name: dayLabel(day), hint: "Buksan", run: () => { viewDay = day < keyOf(Date.now()) ? day : null; $("tab-now").click(); render(); } });
+    }
+    return out.sort((a, b) => a.r - b.r).slice(0, 7);
+  }
+  function qsMark(i) {
+    qsAt = Math.max(0, Math.min(qsRows.length - 1, i));
+    [...$("qs-list").children].forEach((el, n) => el.setAttribute("aria-selected", n === qsAt ? "true" : "false"));
+    if (qsRows.length) { $("qs-in").setAttribute("aria-activedescendant", "qs-" + qsAt); $("qs-list").children[qsAt].scrollIntoView({ block: "nearest" }); }
+    else $("qs-in").removeAttribute("aria-activedescendant");
+  }
+  function qsDraw() {
+    qsRows = qsFind($("qs-in").value);
+    const list = $("qs-list"); list.textContent = "";
+    qsRows.forEach((x, i) => {
+      const row = document.createElement("div"); row.className = "qs-row"; row.id = "qs-" + i; row.setAttribute("role", "option");
+      const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = x.dot || "var(--line)";
+      const n = document.createElement("span"); n.className = "n"; n.textContent = x.name;
+      const v = document.createElement("span"); v.className = "v"; v.textContent = x.hint;
+      row.append(dot, n, v);
+      row.addEventListener("pointermove", () => { if (qsAt !== i) qsMark(i); });
+      row.addEventListener("click", () => qsGo(i));
+      list.append(row);
+    });
+    if (!qsRows.length) { const p = document.createElement("p"); p.className = "qs-none"; p.textContent = "Walang ganyan. Tile, page o date ang pwede."; list.append(p); }
+    qsMark(0);
+  }
+  function openQuick() { hideToast(); $("qs-in").value = ""; qsDraw(); $("qs-wrap").classList.add("show"); $("qs-in").focus(); }
+  function closeQuick() { $("qs-wrap").classList.remove("show"); $("qs-in").blur(); }
+  function qsGo(i) { const x = qsRows[i]; if (!x) return; closeQuick(); x.run(); }
+  $("qs-open").addEventListener("click", openQuick);
+  $("qs-in").addEventListener("input", qsDraw);
+  $("qs-in").addEventListener("keydown", e => {
+    if (e.isComposing) return;
+    if (e.key === "Enter") { e.preventDefault(); if (!e.repeat) qsGo(qsAt); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); qsMark(qsAt + (e.key === "ArrowDown" ? 1 : -1)); }
+    else if (e.key === "Tab") e.preventDefault();   // nothing else in here to go to
+  });
+  $("qs-wrap").addEventListener("click", e => { if (e.target.id === "qs-wrap") closeQuick(); });
+
+  const openKeys = () => { hideToast(); $("kb-wrap").classList.add("show"); }, closeKeys = () => $("kb-wrap").classList.remove("show");
+  $("kb-open").addEventListener("click", openKeys);
+  $("kb-close").addEventListener("click", closeKeys);
+  $("kb-wrap").addEventListener("click", e => { if (e.target.id === "kb-wrap") closeKeys(); });
+
+  // Esc closes the pop up on top the same way tapping outside it does. These two have no tap outside; an invite isn't
+  // thrown away by a key.
+  const ESC_BUTTON = { "cats-wrap": "cats-cancel", "reset3-wrap": "reset3-no", "join-wrap": "" };
+  const openTab = () => Object.keys(tabs).find(k => !$(tabs[k]).hidden) || "now";
+  function goToday() {
+    if (openTab() === "week") { weekOff = 0; monthOff = 0; renderWeek(); }
+    else if (openTab() === "gaps") { gapDay = null; renderGaps(); }
+    else { viewDay = null; if (openTab() !== "now") $("tab-now").click(); render(); }
+  }
+  const step = way => { const b = { now: "day-", gaps: "gap-", week: "week-" }[openTab()]; if (b && !$(b + way).disabled && !whoView) $(b + way).click(); else if (b && whoView && !$("sv-" + way).disabled) $("sv-" + way).click(); };
+  const KEYS = {
+    n: openQuick, "/": openQuick, s: keyStop, u: () => { if (!undoKey()) showToast("Walang ma-undo.", []); }, "?": openKeys, t: goToday, ",": () => $("tab-settings").click(),
+    a: () => { if (openTab() !== "now") $("tab-now").click(); openAddLogNow(); },
+    e: () => { if (!current) { showToast("Walang tumatakbo.", []); return; } if (openTab() !== "now") $("tab-now").click(); editLiveStart(); },
+    arrowleft: () => step("prev"), arrowright: () => step("next"), "[": () => step("prev"), "]": () => step("next")
+  };
+  Object.keys(tabs).forEach((k, i) => { KEYS[i + 1] = () => $("tab-" + k).click(); });
+  document.addEventListener("keydown", e => {
+    if (e.defaultPrevented || e.isComposing || e.repeat || $("app").hidden || !$("quiz").hidden) return;
+    const field = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
+    if (!field) document.documentElement.classList.add("kb");
+    const top = [...document.querySelectorAll(".sheet-wrap.show")].pop();
+    if (e.key === "Escape") {
+      if (top) {
+        const btn = ESC_BUTTON[top.id];
+        if (btn === undefined) top.click(); else if (btn && field) field.blur(); else if (btn) $(btn).click();
+      } else if (field) field.blur();
+      else if ($("toast").classList.contains("show")) hideToast();
+      else return;
+      e.preventDefault();
+      return;
+    }
+    if (top || field) return;
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") { if (undoKey()) e.preventDefault(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const run = KEYS[e.key.toLowerCase()];
+    if (run) { e.preventDefault(); run(); }
+  });
 
   // ---------- boot ----------
   render();
