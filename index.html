@@ -298,7 +298,7 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
    The shadow keeps the dim going behind the keyboard. */
 .sheet-wrap { position: fixed; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100%); background: rgba(0,0,0,.35); box-shadow: 0 0 0 100vmax rgba(0,0,0,.35); display: none; align-items: flex-end; justify-content: center; z-index: 30; }
 .sheet-wrap.show { display: flex; }
-.sheet { background: var(--bg); width: min(520px, 100%); border-radius: 14px 14px 0 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; max-height: min(90%, calc(100% - env(safe-area-inset-top) - 16px)); overflow: auto; }
+.sheet { background: var(--bg); width: min(520px, 100%); border-radius: 14px 14px 0 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; max-height: min(90%, calc(100% - env(safe-area-inset-top) - 16px)); overflow: auto; overscroll-behavior: contain; }
 .sheet input { scroll-margin: 16px; }
 /* With the keyboard up, iOS shows the page in the strip between the sheet and the keyboard, and nothing fixed can cover it. So the page steps aside. */
 .typing .app, .typing nav.tabs { visibility: hidden; }
@@ -532,7 +532,6 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
 .cat-row { display: grid; grid-template-columns: 40px 1fr 74px; gap: 8px; align-items: center; }
 #cats-list .cat-row { grid-template-columns: 28px 40px 1fr 74px; gap: 6px 8px; position: relative; transition: transform .18s ease; }
 .cat-grip { appearance: none; border: 0; background: none; color: var(--ink-soft); width: 28px; height: 40px; padding: 0; font-size: 18px; line-height: 1; cursor: grab; touch-action: none; border-radius: 8px; }
-.cat-grip { position: relative; } .cat-grip::after { content: ""; position: absolute; inset: -4px -10px; }
 .cat-grip:focus-visible { outline: 2px solid var(--accent); }
 #cats-list.dragging .cat-row { user-select: none; -webkit-user-select: none; }
 #cats-list .cat-row.lifted { transition: none; z-index: 2; background: var(--bg); border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.28); }
@@ -851,7 +850,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.15.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.15.1 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1768,7 +1767,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.15.0";
+  const APP_VERSION = "v0.15.1";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -3094,6 +3093,11 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     vv.addEventListener("scroll", fitSheets);
     fitSheets();
   }
+  // A swipe on a sheet that has nothing more to scroll, or on the dim part around it, moved the page behind it instead.
+  document.querySelectorAll(".sheet-wrap").forEach(w => w.addEventListener("touchmove", e => {
+    const s = e.target.closest(".sheet");
+    if (e.cancelable && e.touches.length === 1 && (!s || s.scrollHeight <= s.clientHeight)) e.preventDefault();
+  }, { passive: false }));
   // In a long sheet, bring the field you tapped into view once the keyboard is up.
   // iOS also scrolls the page behind the sheet to make room, so that goes back once the keyboard closes.
   function sheetField(el) { return el && el.closest && el.closest(".sheet-wrap") && el.matches('input:not([type="color"])') ? el : null; }
