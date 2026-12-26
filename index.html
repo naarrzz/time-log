@@ -404,6 +404,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 .shared-mark { color: var(--accent); font-weight: 600; }
 #who-seg { max-width: 100%; }
 #who-seg button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#who-seg button:first-child { flex: none; }
 .btn.tag { color: var(--ink); }
 .btn.tag[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); }
 .btn.tag:not(.plain)[aria-pressed="true"]::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: currentColor; vertical-align: 1px; animation: pulse 1.6s ease-in-out infinite; }
