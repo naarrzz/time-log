@@ -850,7 +850,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.16.1 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.16.2 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1376,6 +1376,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   // The app is written in Taglish. English swaps the words as they reach the screen: whole lines from EN, and lines
   // with a name or a number inside from EN_RE. Tile names and labels are yours, so they never change.
   const EN = {
+    "Kulay": "Color",
     "Tapusin ang Kasabay": "End multitask", "I-log ng mas maaga": "Log it earlier", "Burahin": "Delete", "Ibalik": "Put back", "Simulan": "Start", "Simulan ulit": "Start again", "I-edit": "Edit",
     // shortcuts guide (its sheet picks its own language, see GUIDES)
     "Mag-start ng tile kahit di mo binubuksan ang Time Log.": "Start a tile without opening Time Log.",
@@ -1769,7 +1770,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.16.1";
+  const APP_VERSION = "v0.16.2";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -6363,7 +6364,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   const DOS = {
     tab: a => { if (!tabs[a.v]) return false; if (openTab() !== a.v) $("tab-" + a.v).click(); return true; },
     today: () => { viewDay = null; gapDay = null; weekOff = monthOff = 0; render(); return true; },
-    start: a => { if (!CAT[a.cat] || CAT[a.cat].hidden) return false; switchTo(a.cat); return true; },
+    // on: what the tap meant. An app can still be showing how things were, and a tap to start must never stop a tile, or the other way around.
+    start: a => { if (!CAT[a.cat] || CAT[a.cat].hidden) return false; if (typeof a.on === "boolean" && a.on === (!!current && current.cat === a.cat)) return true; switchTo(a.cat); return true; },
     stop: () => { if (!current) return false; stopNow(); return true; },
     sub: a => { if (!current) return false; if (a.v == null) { if (current.sub) pickSub(current.sub); } else if (current.sub !== a.v) pickSub(String(a.v)); return true; },
     subAdd: a => {
