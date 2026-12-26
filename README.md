@@ -24,6 +24,7 @@ A one-tap personal time audit app, built to see where my hours actually go betwe
 - **History**: every device keeps a copy of a day each time you change it (one per 10 minutes), labeled with the time, the device and the app version.
 - **Safe offline sync**: a save sends only the logs that changed, so a phone that was offline can't wipe what another device logged meanwhile.
 - **Themes**: Auto, Light, Dim and Dark, saved per device.
+- **Delete account**: in Settings, the whole account or only your Time Log data. See [how to delete it](https://time.narzangelo.com/delete-account.html) and the [privacy page](https://time.narzangelo.com/privacy.html).
 
 Single-file HTML/CSS/JS with no build step, plus a small service worker so the home screen app opens offline. `firestore.rules` limits each account to its own logs, which is why the Firebase web config can sit in public code.
 

@@ -25,7 +25,7 @@ if (/Android/i.test(navigator.userAgent)) document.documentElement.classList.add
   --fill: rgba(120,120,128,.12);
   --accent: #0071E3;
   --accent-ink: #FFFFFF;
-  --warn: #D70015;
+  --warn: #D70015; --warn-fill: #D70015;
   --toast-bg: #2C2C2E; --toast-ink: #FFFFFF; --toast-line: #48484A;
   --glass-sheen: rgba(255,255,255,.28); --glass-edge: rgba(255,255,255,.55); --glass-top: rgba(255,255,255,.8);
   --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -340,6 +340,17 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 .login .btn { padding: 12px 14px; font-size: 16px; border-radius: 12px; }
 .login .btn:disabled { opacity: .6; }
 .login hr { width: 100%; border: 0; border-top: .5px solid var(--line); margin: 8px 0 0; }
+/* Privacy and delete links, on the login screen and in Settings */
+.page-links { display: flex; justify-content: center; gap: 18px; margin: 0; font-size: 14px; }
+.page-links a { color: var(--accent); text-decoration: none; padding: 8px 0; }
+.card .page-links { justify-content: flex-start; margin-top: 6px; }
+.del-form { display: flex; flex-direction: column; gap: 12px; }
+.del-form p { margin: 0; line-height: 1.4; }
+.del-form ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
+.del-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
+.del-form input { font: 16px var(--body); color: var(--ink); background: var(--surface); border: 0; border-radius: 10px; padding: 12px 14px; width: 100%; }
+.del-form .btn:disabled { opacity: .5; }
+.btn.danger.solid { background: var(--warn-fill); color: #fff; }
 .credit { text-align: center; font-size: 12px; color: var(--ink-soft); margin: 8px 0 0; }
 /* Live card actions, tile header */
 .live-actions { grid-column: 2 / -1; justify-content: flex-end; flex-wrap: nowrap; gap: 6px; }
@@ -462,7 +473,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 @media (min-width: 740px) and (orientation: landscape) {
   .sheet-wrap:not(.center) .sheet { border-radius: 22px; max-height: min(86%, 760px); background: var(--surface); box-shadow: inset 0 0 0 .5px var(--line), 0 20px 50px rgba(0,0,0,.3); }
   .sheet-wrap.show:not(.center) .sheet { animation: lift-in .2s ease-out; }
-  .sheet-wrap:not(.center) .sheet :is(input[type="text"], input[type="number"], input[type="time"], input[type="date"]) { background: var(--bg); }   /* fields stay visible on the lighter card */
+  .sheet-wrap:not(.center) .sheet :is(input[type="text"], input[type="password"], input[type="number"], input[type="time"], input[type="date"]) { background: var(--bg); }   /* fields stay visible on the lighter card */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -504,6 +515,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   <hr>
   <button class="btn" id="guest-btn" type="button">Try muna, no account</button>
   <p class="sync" style="margin:0">Heads up: sa browser lang na 'to mase-save ang logs mo.</p>
+  <p class="page-links"><a href="privacy.html">Privacy</a><a href="delete-account.html">Delete account</a></p>
   <p class="credit">by Narz Angelo Alcaide</p>
 </main>
 
@@ -710,12 +722,13 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       <div class="card">
         <h2>Account</h2>
         <p class="empty" id="acct-who" style="margin-bottom:12px"></p>
-        <div class="chips"><button class="btn" id="signout-btn">Sign out</button></div>
+        <div class="chips"><button class="btn" id="signout-btn">Sign out</button><button class="btn danger" id="del-btn">Delete account</button></div>
+        <p class="page-links"><a href="privacy.html">Privacy</a></p>
       </div>
       </div>
     </div>
   </section>
-  <p class="credit">v0.9.3 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.10.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -878,6 +891,32 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       <button class="btn danger" id="reset-yes" type="button">Oo, burahin lahat</button>
       <button class="btn" id="reset2-no" type="button">Wag na</button>
     </div>
+  </div>
+</div>
+
+<div class="sheet-wrap" id="del-wrap">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="del-title">
+    <h3 id="del-title">Delete account</h3>
+    <div id="del-pick">
+      <p class="empty">Iisang account ang gamit ng Time Log at Punla. Ano ang ide-delete?</p>
+      <div class="rows" id="del-rows"></div>
+      <div class="chips" style="margin-top:14px"><button class="btn" id="del-close" type="button">Cancel</button></div>
+    </div>
+    <form class="del-form" id="del-form" novalidate hidden>
+      <p><span id="del-lead"></span> <b id="del-who" translate="no"></b></p>
+      <ul id="del-list"></ul>
+      <p id="del-final"></p>
+      <p class="empty" id="del-stays"></p>
+      <label><span>I-type ang DELETE para ituloy</span> <input type="text" id="del-sure" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+      <label id="del-pass-row"><span>Password mo</span> <input type="password" id="del-pass" autocomplete="current-password"></label>
+      <p class="empty" id="del-google">Ipapa-login ka muna ulit ng Google, para siguradong ikaw 'yan.</p>
+      <p class="sync warn" id="del-err" role="alert" hidden></p>
+      <div class="chips">
+        <button class="btn" id="del-backup" type="button">Backup muna</button>
+        <button class="btn" id="del-cancel" type="button">Cancel</button>
+        <button class="btn danger solid" id="del-go" type="submit">Delete</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -1113,6 +1152,38 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     "Tapikin ang likod ng iPhone, tapos pumili ng tile": "Tap the back of your iPhone, then pick a tile",
     "Kusang magsi-start, gaya ng pagdating mo sa gym": "Starts by itself, like when you get to the gym",
     "Walang lumalabas na list?": "No list showing up?", "Paano ayusin pag naipit ang Shortcuts": "What to do when Shortcuts gets stuck",
+    // delete account
+    "Iisang account ang gamit ng Time Log at Punla. Ano ang ide-delete?": "Time Log and Punla use the same account. What do you want to delete?",
+    "Time Log, Punla at ang sign-in mo": "Time Log, Punla and your sign-in", "Maiiwan ang sign-in at Punla mo": "Your sign-in and Punla stay",
+    "Ide-delete nito ang lahat ng nasa Time Log at Punla, pati ang sign-in na gamit nila:": "This deletes everything in Time Log and Punla, and the sign-in they share:",
+    "Ide-delete nito ang Time Log data mo sa servers namin at sa device na 'to:": "This deletes your Time Log data from our servers and this device:",
+    "Buburahin nito ang lahat ng nasa browser na 'to:": "This deletes everything kept in this browser:",
+    "Time Log: lahat ng log, history, tile, goal at schedule": "Time Log: every log, its history, tile, goal and schedule",
+    "Punla: accounts, entries, budgets, settings, warranties at bank email address": "Punla: accounts, entries, budgets, settings, warranties and bank email address",
+    "Lahat ng log, history, tile, goal at schedule": "Every log, its history, tile, goal and schedule",
+    "Lahat ng log, tile, goal at schedule": "Every log, tile, goal and schedule",
+    "Sharing: hindi na makikita ng mga ka-share mo ang mga kopya ng logs mo": "Sharing: people you share with lose the copies of your logs",
+    "Anumang naka-connect sa account mo": "Anything connected to your account",
+    "Naka-connect na watch": "Your connected watch", "Naka-connect na watch (i-connect ulit sa Punla kung gamit mo doon)": "Your connected watch (connect it again in Punla if you use it there)",
+    "Claude na naka-connect sa Time Log": "Claude's connection to Time Log",
+    "Hindi na 'to maibabalik.": "It can't be undone.",
+    "Hindi na 'to maibabalik. Mawawala rin ang Punla Pro mo, at walang refund ang pag-delete.": "It can't be undone. Your Punla Pro ends too, and deleting doesn't refund it.",
+    "Maiiwan ang mga backup file na na-save mo, hanggang i-delete mo. Time Log lang ang laman ng Backup dito; may sariling backup ang Punla.": "Backup files you saved stay until you delete them. The backup here only has Time Log; Punla has its own.",
+    "Maiiwan ang sign-in at Punla data mo, pati ang mga backup file na na-save mo.": "Your sign-in and Punla data stay, and so do backup files you saved.",
+    "Walang kopya nito sa servers namin.": "There's no copy of it on our servers.",
+    "I-type ang DELETE para ituloy": "Type DELETE to confirm", "Password mo": "Your password", "Backup muna": "Backup first",
+    "Ipapa-login ka muna ulit ng Google, para siguradong ikaw 'yan.": "Google asks you to sign in again first, to make sure it's you.",
+    "Burahin ang data dito": "Delete data here", "I-type muna ang DELETE.": "Type DELETE first.", "I-type muna ang password mo.": "Type your password first.",
+    "Walang na-delete.": "Nothing was deleted.", "Mali ang password.": "Wrong password.",
+    "Ibang account 'yan. Piliin ang gamit mo sa Time Log.": "That's a different account. Pick the one you use in Time Log.",
+    "Na-block ng browser ang window ng Google. I-allow ang pop-ups, tapos try ulit.": "Your browser blocked Google's window. Allow pop-ups, then try again.",
+    "Mag-sign out, mag-login ulit, tapos i-delete sa loob ng 5 minutes.": "Sign out, log in again, then delete within 5 minutes.",
+    "Walang na-delete. Kailangan mo munang mag-login ulit.": "Nothing was deleted. You need to log in again first.",
+    "Walang na-delete. I-check ang internet at try ulit.": "Nothing was deleted. Check your internet and try again.",
+    "Hindi na-delete lahat. I-check ang internet at try ulit para matapos.": "Not everything was deleted. Check your internet and try again to finish.",
+    "Na-delete na ang account mo.": "Your account is deleted.", "Na-delete na ang Time Log data mo. Pwede ka pa ring mag-login.": "Your Time Log data is deleted. You can still log in.",
+    "Na-delete na ang data sa browser na 'to.": "The data in this browser is deleted.",
+    "Na-delete ang data mo sa ibang device. Magre-refresh ito…": "Your data was deleted on another device. Refreshing…",
     // sharing
     "Sharing": "Sharing", "I-share ang oras mo sa partner, coach o accountability buddy. Ikaw ang pipili kung gaano karami ang makikita nila.": "Share your time with a partner, coach or accountability buddy. You pick how much they see.",
     "+ Mag-share": "+ Share", "Mag-share": "Share", "Para kanino? (pangalan)": "Who's it for? (name)", "Para kanino?": "Who's it for?",
@@ -1362,6 +1433,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
   function applyLang(choice) {
     lang = choice === "en" ? "en" : "fil";
+    document.querySelectorAll(".page-links a").forEach(a => a.setAttribute("href", a.getAttribute("href").split("?")[0] + "?lang=" + lang));
     document.documentElement.lang = lang === "en" ? "en" : "fil";
     document.querySelectorAll("[data-lang-pick]").forEach(b => {
       const on = b.dataset.langPick === lang;
@@ -1387,7 +1459,9 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     appId: "1:217558064160:web:0af8dd7403f4db65b4b045"
   };
   let auth = null, db = null, root = "", mode = "loading", quizChecked = false;
+  let leaving = false;           // the data is being deleted: nothing is saved or drawn from here on
   function localSave() {
+    if (leaving) return;
     try { localStorage.setItem("oraslog", JSON.stringify({ current, days, kasabay: kasDays, cats: CATS, schedules, goals })); } catch (e) {}
   }
   function parseCurrent(b) {
@@ -1423,6 +1497,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     const kasabay = mergeAdjacent(kasDays[key] || []);
     days[key] = sessions;
     kasDays[key] = kasabay;
+    if (leaving) return Promise.resolve();
     if (mode !== "db") { localSave(); return Promise.resolve(); }
     shareSoon();   // the copies for people you share with follow, a moment later
     // Only the logs that changed go to the server, as "add these" and "remove those". The server applies them on top
@@ -1448,7 +1523,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.9.3";
+  const APP_VERSION = "v0.10.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -1482,6 +1557,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // "Safari / iPhone" reads as "Safari sa iPhone" (English swaps it to "Safari on iPhone").
   const showDevice = name => name ? name.replace(" / ", " sa ") : "Ibang device";
   function saveCurrent() {
+    if (leaving) return Promise.resolve();
     if (sentTap) sentDone();   // what happens from here on is newer than any tap the server has
     if (mode !== "db") { localSave(); return Promise.resolve(); }
     const body = current ? { active: true, cat: current.cat, start: current.start, kas: current.kas || [], sub: current.sub || null } : { active: false };
@@ -1489,14 +1565,17 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
   // Separate from the day docs, so an older version writing a day can never wipe it.
   function saveGoals() {
+    if (leaving) return;
     if (mode !== "db") { localSave(); return; }
     db.doc(root + "/state/goals").set({ list: goals }).catch(onWriteError);
   }
   function saveSchedules() {
+    if (leaving) return;
     if (mode !== "db") { localSave(); return; }
     db.doc(root + "/state/schedules").set({ list: schedules }).catch(onWriteError);
   }
   function saveCats() {
+    if (leaving) return;
     if (mode !== "db") { localSave(); return; }
     db.doc(root + "/state/categories").set({ list: CATS }).catch(onWriteError);
   }
@@ -2181,6 +2260,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     return false;
   }
   function render() {
+    if (leaving) return;
     const now = Date.now(), today = keyOf(now);
     $("today-label").textContent = dayLabel(today);
     const vk = viewDay && viewDay < today ? viewDay : today, isToday = vk === today;
@@ -3956,14 +4036,14 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 
   function shareStart(user) {
     shareMe = user;
-    db.doc(root + "/state/shares").onSnapshot(snap => {
+    stops.push(db.doc(root + "/state/shares").onSnapshot(snap => {
       const b = snap.exists ? snap.data() : null;
       setShareIds(b && Array.isArray(b.ids) ? b.ids : []);
-    }, () => {});
-    db.doc(root + "/state/sharedLogs").onSnapshot(snap => {
+    }, () => {}));
+    stops.push(db.doc(root + "/state/sharedLogs").onSnapshot(snap => {
       sharedLogs = snap.exists ? snap.data() || {} : {};
       render();
-    }, () => {});
+    }, () => {}));
     maybeJoin();
     renderShares();
   }
@@ -3994,7 +4074,9 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // Removed, left or stopped: take it off this account's list.
   function forgetShare(sid) {
     dropShare(sid);
-    db.doc(root + "/state/shares").set({ ids: FVal().arrayRemove(sid) }, { merge: true }).catch(() => {});
+    if (leaving) return;
+    // update, not set: if the account's data was just deleted elsewhere, this must not bring the list back
+    db.doc(root + "/state/shares").update({ ids: FVal().arrayRemove(sid) }).catch(() => {});
     render();
   }
   function watchTogether(s) {
@@ -4009,10 +4091,11 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 
   // ---------- sharing: the copies (written by your own app, only what the share allows) ----------
   function shareSoon() {
-    if (mode !== "db" || !shareMe) return;
+    if (mode !== "db" || !shareMe || leaving) return;
     clearTimeout(shareTimer); shareTimer = setTimeout(() => shareFlush().catch(() => {}), 1500);
   }
   async function shareFlush() {
+    if (leaving) return;
     const today = keyOf(Date.now());
     for (const s of Object.values(shares)) {
       if (isOwner(s)) await ownerCopy(s, today).catch(() => {});
@@ -4336,7 +4419,8 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   $("share-add").addEventListener("click", () => openShare(null));
   const shareFail = text => { $("share-err").textContent = text; $("share-err").hidden = false; };
   // Writes that need the server's yes (the rules check them), with a time limit so offline doesn't hang the sheet.
-  const serverCommit = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), 12000))]);
+  const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no({ code: "timeout" }), ms))]);
+  const serverCommit = p => within(p, 12000);
   const shareErr = e => e && e.code === "timeout" ? "Walang sagot ang server. Kailangan ng internet para dito." : "Hindi nagawa. Subukan ulit mamaya.";
   $("share-save").addEventListener("click", async () => {
     const e = shareEdit; if (!e || e.guest) return;
@@ -4551,13 +4635,15 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     setSync("Naka-save lang sa browser na 'to. Mag-login para ma-sync.", true);
     $("acct-who").textContent = "Walang account. Nasa browser lang na 'to ang logs mo.";
     $("signout-btn").textContent = "Bumalik sa login";
+    $("del-btn").textContent = "Burahin ang data dito";
     $("watch-card").hidden = true;
     renderShares(); maybeJoin();
   }
 
   // Sync status comes from both listeners. Metadata changes are on so it updates when the phone reconnects.
-  const syncMeta = {};
+  const syncMeta = {}, stops = [];   // stops: turns off each live listener
   function showSync() {
+    if (leaving) return;
     if (oldVersionSeen) {
       setSync("Binago ng lumang Time Log ang logs mo. Kung may nakabukas pa sa ibang tab o device, isara mo muna.", true);
       // Each rewritten day keeps the warning until this version saves it again, and older days rarely get saved.
@@ -4576,6 +4662,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   function onListenError(e) { setSync(errorText(e, "Nawala ang koneksyon sa data. I-refresh mamaya."), true); }
   function startDb(user) {
     root = "users/" + user.uid; mode = "db";
+    try { localStorage.removeItem("timelog-clear"); } catch (e) {}   // this copy is in use again
     showApp();
     setSync("Kumokonekta…");
     $("acct-who").textContent = "Naka-login bilang " + user.email + ".";
@@ -4589,7 +4676,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       s.docs.forEach(d => { if ((d.data().sessions || []).length && (!firstDay || d.id < firstDay)) firstDay = d.id; });
       render();
     }).catch(() => {});
-    db.collection(root + "/days").where("date", ">=", since).onSnapshot(live, snap => {
+    stops.push(db.collection(root + "/days").where("date", ">=", since).onSnapshot(live, snap => {
       oldVersionSeen = false; oldVersionDays = [];
       snap.docs.forEach(d => {
         const b = d.data();
@@ -4603,15 +4690,18 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       if (!snap.metadata.fromCache) snap.docs.forEach(d => { if (normalizeDay(d.id)) saveDay(d.id); });
       syncMeta.days = snap.metadata; showSync();
       render(); shareSoon();
-    }, onListenError);
-    db.doc(root + "/state/current").onSnapshot(live, snap => {
+    }, onListenError));
+    stops.push(db.doc(root + "/state/current").onSnapshot(live, snap => {
       current = parseCurrent(snap.exists ? snap.data() : null);
       if (sentTap) { if (!snap.metadata.fromCache) sentDone(); else if (!snap.metadata.hasPendingWrites) current = withSent(current); }
       syncMeta.current = snap.metadata; showSync();
       render();
-    }, onListenError);
-    db.doc(root + "/state/categories").onSnapshot(live, snap => {
+    }, onListenError));
+    let hadCats = false;
+    stops.push(db.doc(root + "/state/categories").onSnapshot(live, snap => {
       const b = snap.exists ? snap.data() : null;
+      if (b) hadCats = true;
+      else if (hadCats && !snap.metadata.fromCache) { goneElsewhere(); return; }
       if (b && Array.isArray(b.list) && b.list.length) setCats(b.list);
       if (!b && !snap.metadata.fromCache && !quizChecked) {
         quizChecked = true;
@@ -4619,16 +4709,17 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       }
       syncMeta.cats = snap.metadata; showSync();
       render(); shareSoon();
-    }, onListenError);
-    db.doc(root + "/state/goals").onSnapshot(live, snap => {
+    }, onListenError));
+    stops.push(db.doc(root + "/state/goals").onSnapshot(live, snap => {
       const b = snap.exists ? snap.data() : null;
       goals = b && Array.isArray(b.list) ? b.list : [];
       syncMeta.goals = snap.metadata; showSync();
       render();
-    }, onListenError);
+    }, onListenError));
     let schedulesChecked = false;
-    db.doc(root + "/state/schedules").onSnapshot(live, snap => {
+    stops.push(db.doc(root + "/state/schedules").onSnapshot(live, snap => {
       const b = snap.exists ? snap.data() : null;
+      if (b) schedulesChecked = true;   // gone later means deleted, not a new account
       schedules = b && Array.isArray(b.list) ? b.list : [];
       syncMeta.schedules = snap.metadata; showSync();
       renderSchedules();
@@ -4641,7 +4732,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
           saveSchedules(); renderSchedules();
         }).catch(() => { schedulesChecked = false; });
       }
-    }, onListenError);
+    }, onListenError));
   }
 
   // ---------- theme (saved per device) ----------
@@ -4739,7 +4830,9 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   const nativeGoogle = !!window.timeLogNativeGoogle;
   $("login-google").hidden = $("login-or").hidden = inAppShell && !nativeGoogle;
   const googleFail = err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); };
+  let reauth = null;             // waiting for Google before deleting the account (see confirmItsMe)
   window.timeLogGoogle = (token, error) => {
+    if (reauth) { if (token) reauth.ok(firebase.auth.GoogleAuthProvider.credential(token)); else reauth.no({ code: "" }); return; }
     if (error === "cancelled" || !auth) return;
     if (!token) { googleFail({}); return; }
     auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(token)).catch(googleFail);
@@ -5116,6 +5209,228 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     yes.disabled = no.disabled = false; yes.textContent = "Oo, burahin lahat";
   });
 
+  // ---------- delete account ----------
+  // Two choices, the same as in Punla: the whole account (Time Log, Punla and the sign-in they share) or only Time Log's
+  // data. Every step can run again and the sign-in goes last, so a delete that stopped halfway can still be finished.
+  const PRO_API = "https://pro.narzangelo.com";   // Punla's server, the only one that can delete everything under an account
+  let delMode = "", delTouched = false, delBusy = false;
+  const plain = text => ({ plain: text });
+  const provider = () => { const ids = ((auth.currentUser || {}).providerData || []).map(x => x.providerId); return ids.includes("password") ? "password" : ids[0] || ""; };
+  const delErr = text => { $("del-err").textContent = text || ""; $("del-err").hidden = !text; };
+  function closeDelete() {
+    if (delBusy) return;
+    if (leaving) { location.reload(); return; }   // stopped halfway: sync is off, so start over
+    $("del-wrap").classList.remove("show"); $("del-pass").value = ""; $("del-sure").value = "";
+  }
+  function openDelete() {
+    $("del-title").textContent = "Delete account";
+    $("del-pick").hidden = mode !== "db"; $("del-form").hidden = true;
+    if (mode !== "db") openDeleteForm("guest");
+    $("del-wrap").classList.add("show");
+  }
+  function openDeleteForm(what) {
+    delMode = what;
+    const all = what === "all", how = all ? provider() : "";
+    $("del-title").textContent = all ? "Delete my whole account" : what === "timelog" ? "Delete Time Log data only" : "Burahin ang data dito";
+    $("del-lead").textContent = all ? "Ide-delete nito ang lahat ng nasa Time Log at Punla, pati ang sign-in na gamit nila:"
+      : what === "timelog" ? "Ide-delete nito ang Time Log data mo sa servers namin at sa device na 'to:" : "Buburahin nito ang lahat ng nasa browser na 'to:";
+    $("del-who").textContent = all ? auth.currentUser.email || "" : "";
+    const li = text => { const e = document.createElement("li"); e.textContent = text; return e; };
+    const list = $("del-list"); list.textContent = "";
+    if (all) list.append(li("Time Log: lahat ng log, history, tile, goal at schedule"), li("Punla: accounts, entries, budgets, settings, warranties at bank email address"));
+    else list.append(li(what === "timelog" ? "Lahat ng log, history, tile, goal at schedule" : "Lahat ng log, tile, goal at schedule"));
+    if (what !== "guest") {
+      if (Object.keys(shares).length) list.append(li("Sharing: hindi na makikita ng mga ka-share mo ang mga kopya ng logs mo"));
+      // Name only what is connected. Until the server answers, or if it can't, the general line stays.
+      const conn = li("Anumang naka-connect sa account mo"); list.append(conn);
+      within(watchCall("/pair/status"), 8000).then(c => {
+        if (c.watch) conn.before(li(all ? "Naka-connect na watch" : "Naka-connect na watch (i-connect ulit sa Punla kung gamit mo doon)"));
+        if (c.claude) conn.before(li("Claude na naka-connect sa Time Log"));
+        conn.remove();
+      }).catch(() => {});
+    }
+    $("del-final").textContent = "Hindi na 'to maibabalik.";
+    if (all) db.doc("entitlements/" + auth.currentUser.uid).get().then(d => {
+      if (delMode === "all" && d.exists && d.data().pro) $("del-final").textContent = "Hindi na 'to maibabalik. Mawawala rin ang Punla Pro mo, at walang refund ang pag-delete.";
+    }).catch(() => {});
+    $("del-stays").textContent = all ? "Maiiwan ang mga backup file na na-save mo, hanggang i-delete mo. Time Log lang ang laman ng Backup dito; may sariling backup ang Punla."
+      : what === "timelog" ? "Maiiwan ang sign-in at Punla data mo, pati ang mga backup file na na-save mo." : "Walang kopya nito sa servers namin.";
+    $("del-pass-row").hidden = how !== "password"; $("del-google").hidden = how !== "google.com";
+    $("del-go").textContent = "Delete"; $("del-sure").value = ""; $("del-pass").value = ""; delErr("");
+    $("del-pick").hidden = true; $("del-form").hidden = false;
+    $("del-wrap").querySelector(".sheet").scrollTop = 0;
+  }
+  [["all", "Delete my whole account", "Time Log, Punla at ang sign-in mo"], ["timelog", "Delete Time Log data only", "Maiiwan ang sign-in at Punla mo"]].forEach(([what, title, sub]) => {
+    const row = document.createElement("div"); row.className = "row tap"; row.tabIndex = 0; row.setAttribute("role", "button");
+    row.style.gridTemplateColumns = "1fr 8px";
+    const n = document.createElement("div");
+    const nn = document.createElement("div"); nn.className = "n"; nn.style.color = "var(--warn)"; nn.textContent = title;
+    const ss = document.createElement("div"); ss.className = "s"; ss.textContent = sub;
+    n.append(nn, ss); row.append(n);
+    row.addEventListener("click", () => openDeleteForm(what));
+    row.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); openDeleteForm(what); } });
+    $("del-rows").append(row);
+  });
+  $("del-btn").addEventListener("click", openDelete);
+  $("del-close").addEventListener("click", closeDelete);
+  $("del-cancel").addEventListener("click", closeDelete);
+  $("del-wrap").addEventListener("click", e => { if (e.target.id === "del-wrap") closeDelete(); });
+  $("del-backup").addEventListener("click", () => exportData().catch(() => delErr("Di na-download ang backup. Try ulit?")));
+  $("del-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    if (delBusy) return;
+    if ($("del-sure").value.trim().toUpperCase() !== "DELETE") { delErr("I-type muna ang DELETE."); return; }
+    if (delMode === "guest") { forgetDevice("guest"); return; }
+    if (!navigator.onLine) { delErr("Kailangan ng internet para dito. " + (delTouched ? "Hindi na-delete lahat. I-check ang internet at try ulit para matapos." : "Walang na-delete.")); return; }
+    delBusy = true; delErr("");
+    const btns = [$("del-go"), $("del-cancel"), $("del-backup")];
+    btns.forEach(b => { b.disabled = true; }); $("del-go").textContent = "Deleting…";
+    try { await (delMode === "all" ? deleteAccount() : deleteTimeLog()); }
+    catch (err) {
+      delBusy = false; btns.forEach(b => { b.disabled = false; }); $("del-go").textContent = "Try ulit";
+      delErr(err && err.plain ? err.plain : delTouched ? "Hindi na-delete lahat. I-check ang internet at try ulit para matapos." : "Walang na-delete. I-check ang internet at try ulit.");
+    }
+  });
+
+  // Signing in again before the whole account goes, so a phone left unlocked isn't enough. Google in the iPhone app
+  // answers through timeLogGoogle, the same as on the login screen.
+  async function confirmItsMe(pass) {
+    const u = auth.currentUser, how = provider();
+    try {
+      if (how === "password") {
+        if (!pass) throw plain("I-type muna ang password mo.");
+        await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
+      } else if (how === "google.com" && nativeGoogle) {
+        const cred = await within(new Promise((ok, no) => { reauth = { ok, no }; window.webkit.messageHandlers.timelog.postMessage('{"googleSignIn":true}'); }), 180000).finally(() => { reauth = null; });
+        await u.reauthenticateWithCredential(cred);
+      } else if (how === "google.com" && !standalone && !inAppShell) {
+        const g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ login_hint: u.email || "" });
+        await u.reauthenticateWithPopup(g);
+      } else if (Date.now() - new Date((await u.getIdTokenResult()).authTime) > 5 * MIN)   // home screen web apps can't open Google's window
+        throw plain("Mag-sign out, mag-login ulit, tapos i-delete sa loob ng 5 minutes.");
+    } catch (e) {
+      if (e.plain) throw e;
+      throw plain({
+        "auth/wrong-password": "Mali ang password.", "auth/invalid-login-credentials": "Mali ang password.", "auth/invalid-credential": how === "password" ? "Mali ang password." : "",
+        "auth/user-mismatch": "Ibang account 'yan. Piliin ang gamit mo sa Time Log.", "auth/network-request-failed": "Walang na-delete. I-check ang internet at try ulit.",
+        "auth/too-many-requests": "Masyadong maraming subok. Maghintay muna nang kaunti.", "auth/popup-blocked": "Na-block ng browser ang window ng Google. I-allow ang pop-ups, tapos try ulit."
+      }[e.code] || "Walang na-delete. Kailangan mo munang mag-login ulit.");
+    }
+  }
+  // Nothing here may write again once the deleting starts. Saves still on their way land first, so none comes back later.
+  async function stopSync() {
+    await within(db.waitForPendingWrites(), 20000);
+    leaving = true; clearTimeout(shareTimer);
+    stops.splice(0).concat(Object.values(shareUnsubs), Object.values(togetherUnsubs), svSub || []).forEach(stop => stop());
+  }
+  const serverDoc = path => within(db.doc(path).get({ source: "server" }), 20000);
+  async function wipe(col) {
+    for (;;) {
+      const snap = await within(col.limit(300).get({ source: "server" }), 30000);
+      if (snap.empty) return;
+      const b = db.batch(); snap.docs.forEach(d => b.delete(d.ref)); await within(b.commit(), 30000);
+    }
+  }
+  const ifThere = p => p.catch(e => { if (!e || e.code !== "permission-denied") throw e; return null; });   // the rules refuse what's already gone
+  // Shares live outside the account. Yours go with every copy in them; from someone else's, you and your Shared logs come out.
+  async function deleteShares(me) {
+    const list = await serverDoc(root + "/state/shares"), marks = await serverDoc(root + "/state/sharedLogs");
+    const marked = marks.exists ? marks.data() : {};
+    for (const sid of (list.exists && list.data().ids) || []) {
+      const ref = shareRef(sid), snap = await ifThere(serverDoc("timeShares/" + sid));
+      const s = snap && snap.exists ? snap.data() : null;
+      if (s && s.owner === me) {
+        // The person comes out first, then the copies. Shared logs can only be listed while Shared time is on.
+        await serverCommit(ref.update({ guest: null, guestName: null, invite: null, together: true }));
+        for (const sub of ["together", "days", "weeks"]) await wipe(ref.collection(sub));
+        await serverCommit(ref.delete());
+      } else if (s && s.guest === me) {
+        const mine = new Set(Object.keys(marked).filter(id => marked[id] && (marked[id].s || []).includes(sid)).map(id => me + "-" + id));
+        if (s.together) (await within(ref.collection("together").where("by", "==", me).get({ source: "server" }), 20000)).docs.forEach(d => mine.add(d.id));
+        for (const id of mine) await ifThere(serverCommit(ref.collection("together").doc(id).delete()));
+        await serverCommit(ref.update({ guest: null, guestName: null }));
+      }
+    }
+  }
+  // What Punla keeps outside the account: the household shared with a partner, and the bank email address.
+  async function deletePunlaExtras(me) {
+    const snap = await serverDoc(root + "/pera/state"), st = snap.exists ? snap.data() : {}, g = st.gmail || {};
+    if (g.mode === "fwd" && /^https:/.test(g.url || "")) {
+      const r = await within(fetch(g.url, { method: "POST", body: JSON.stringify({ key: g.key, drop: true }) }), 20000);
+      if (!r.ok && r.status !== 401) throw new Error("mail");   // 401: that address is already gone
+    }
+    const hsnap = st.hh ? await ifThere(serverDoc("households/" + st.hh)) : null, h = hsnap && hsnap.exists ? hsnap.data() : null;
+    if (!h) return;
+    const ref = db.doc("households/" + st.hh);
+    if (h.owner === me) { await wipe(ref.collection("entries")); await wipe(ref.collection("bills")); await serverCommit(ref.delete()); return; }
+    await wipe(ref.collection("entries").where("by", "==", me));
+    await serverCommit(ref.update({ members: FVal().arrayRemove(me), ["names." + me]: FVal().delete() }));
+  }
+  async function deleteAccount() {
+    const user = auth.currentUser;
+    await confirmItsMe($("del-pass").value);
+    await within(user.getIdToken(true), 20000);   // carries the new sign-in time, which the server checks
+    await stopSync();
+    await within(watchCall("/pair/forget"), 20000);   // first, or the watch or a widget could log again after the data is gone
+    delTouched = true;
+    await deleteShares(user.uid);
+    await deletePunlaExtras(user.uid);
+    for (let i = 0, done = false; !done; i++) {
+      if (i === 4) throw new Error("more");   // the server takes 5 calls a minute
+      const r = await within(fetch(PRO_API + "/delete-account", { method: "POST", headers: { Authorization: "Bearer " + await user.getIdToken() } }), 60000);
+      if (!r.ok) throw new Error("data " + r.status);
+      done = (await r.json()).done;
+    }
+    await within(user.delete(), 30000);
+    await forgetDevice("all");
+  }
+  async function deleteTimeLog() {
+    const user = auth.currentUser;
+    await stopSync();
+    await within(watchCall("/pair/forget"), 20000);
+    delTouched = true;
+    await deleteShares(user.uid);
+    const col = db.collection(root + "/days"), snap = await within(col.get({ source: "server" }), 60000);
+    // History sits under its day, and stays there after Reset logs removes the day itself. Such a day isn't in any list,
+    // so every date is checked, from before Time Log existed until tomorrow.
+    const ids = snap.docs.map(d => d.id), dates = new Set(ids), last = shiftDay(keyOf(Date.now()), 1);
+    for (let k = ids.concat("2026-10-01").sort()[0]; k <= last; k = shiftDay(k, 1)) dates.add(k);
+    const all = [...dates];
+    for (let i = 0; i < all.length; i += 20) await Promise.all(all.slice(i, i + 20).map(k => wipe(col.doc(k).collection("history"))));
+    await wipe(col);
+    await wipe(db.collection(root + "/state"));   // last: the list of shares is in here, and a second try needs it
+    await forgetDevice("timelog");
+  }
+  // Last step on this device: its copy of the data, then back to the login screen. The theme and language stay.
+  async function forgetDevice(what) {
+    leaving = true;
+    try {
+      ["timelog-wrote", "timelog-device", "timelog-hist", "timelog-skipped", "timelog-queue-done", "timelog-sharecopy"].concat(what === "guest" ? "oraslog" : []).forEach(k => localStorage.removeItem(k));
+      sessionStorage.removeItem("timelog-join");
+      if (what) sessionStorage.setItem("timelog-deleted", what);
+      if (what !== "guest") localStorage.setItem("timelog-clear", "1");
+    } catch (e) {}
+    if (what !== "guest") try {
+      await auth.signOut(); await within(db.terminate(), 5000); await within(db.clearPersistence(), 5000);
+      localStorage.removeItem("timelog-clear");
+    } catch (e) {}   // another tab has it open: the next start clears it
+    location.reload();
+  }
+  // Deleted from another device or tab while this one was open. Reloading signs out if the account itself is gone.
+  function goneElsewhere() {
+    if (leaving) return;
+    leaving = true; stops.splice(0).forEach(stop => stop());
+    setSync("Na-delete ang data mo sa ibang device. Magre-refresh ito…", true);
+    try { localStorage.setItem("timelog-clear", "1"); } catch (e) {}
+    setTimeout(() => location.reload(), 8000);
+  }
+  function deletedNote() {
+    let what = null; try { what = sessionStorage.getItem("timelog-deleted"); sessionStorage.removeItem("timelog-deleted"); } catch (e) {}
+    if (!what) return;
+    const box = $("login-err"); box.className = "sync"; box.hidden = false;
+    box.textContent = what === "all" ? "Na-delete na ang account mo." : what === "timelog" ? "Na-delete na ang Time Log data mo. Pwede ka pa ring mag-login." : "Na-delete na ang data sa browser na 'to.";
+  }
+
   // ---------- watch (Amazfit LifeOS app, paired through watch.narzangelo.com; one pairing covers Time Log and Pera) ----------
   const WATCH_API = "https://watch.narzangelo.com";
   let watchTimer = null;
@@ -5160,12 +5475,18 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     auth = firebase.auth();
     db = firebase.firestore();
     db.settings({ ignoreUndefinedProperties: true, merge: true });
+    // A deleted account's copy that couldn't be cleared yet, because another tab had it open.
+    let toClear = false; try { toClear = !!localStorage.getItem("timelog-clear"); } catch (e) {}
+    if (toClear) db.clearPersistence().then(() => localStorage.removeItem("timelog-clear")).catch(() => {}).then(startAuth);
+    else startAuth();
+  }
+  function startAuth() {
     // Without this the cache lives in memory only, and offline logs vanish when the app closes.
     db.enablePersistence({ synchronizeTabs: true }).catch(() => {});
     auth.getRedirectResult().catch(err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); });
     auth.onAuthStateChanged(user => {
       if (user) { if (mode !== "db") startDb(user); }
-      else { dropPhoneToken(); if (mode !== "local") showLogin(); }
+      else { dropPhoneToken(); if (mode !== "local") { showLogin(); if (!leaving) deletedNote(); } }
     });
   }
 })();
