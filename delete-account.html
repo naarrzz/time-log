@@ -14,9 +14,10 @@
   const pick = new URLSearchParams(location.search).get("lang") || saved || (/^(fil|tl)/i.test(navigator.language || "") ? "fil" : "en");
   document.documentElement.lang = pick === "fil" ? "fil" : "en";
   if (th && th !== "auto") document.documentElement.dataset.theme = th;
-  // Inside the iPhone and Mac apps: their tab bar steps aside while this page is open.
-  const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog;
-  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: !th || th === "auto" ? "auto" : th === "light" ? "light" : "dark" } }));
+  // Inside the apps: their tab bar steps aside while this page is open, and the status bar area gets this page's color.
+  const app = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog) || window.TimeLogAndroid;
+  const auto = !th || th === "auto", dark = auto ? matchMedia("(prefers-color-scheme: dark)").matches : th !== "light";
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1C1C1E" : dark ? "#000000" : "#F2F2F7" } }));
 })();
 </script>
 <style>
