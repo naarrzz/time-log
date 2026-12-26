@@ -61,7 +61,18 @@ body {
 .app { max-width: 520px; margin: 0 auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px;
   /* On an iPhone home screen app, a page shorter than the screen lifted the tab bar by about the status bar's height. Always a bit taller than the screen, it stays put. */
   min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
-header.top { display: flex; flex-direction: column; gap: 1px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; position: relative; z-index: 5; }
+.top-name { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.top-side { display: flex; align-items: center; gap: 8px; flex: none; position: relative; }
+.btn.pill { background: var(--surface); box-shadow: var(--edge); min-height: 44px; padding: 0 16px; font-size: 15px; }
+.btn.pill::after, .day-pick h2::after { content: ""; position: static; display: inline-block; width: 6px; height: 6px; margin: 0 0 4px 8px; border-right: 2px solid var(--ink-soft); border-bottom: 2px solid var(--ink-soft); transform: rotate(45deg); vertical-align: middle; }
+/* Days to jump to, with how many gaps each still has */
+.menu { position: absolute; right: 0; top: calc(100% + 6px); width: 220px; background: var(--surface); border-radius: 18px; box-shadow: 0 0 0 .5px var(--line), 0 18px 40px -12px rgba(10,20,16,.45); padding: 6px; animation: lift-in .16s ease-out; }
+.menu > * { appearance: none; border: 0; background: none; color: inherit; font: 500 15px var(--body); display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 12px; cursor: pointer; position: relative; text-align: left; }
+.menu > .on { background: var(--fill); }
+.menu b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.menu input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; font-size: 16px; }
+.menu input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 /* On a phone a view is one column. The two halves only become columns on a wide screen. */
 .cols { display: flex; flex-direction: column; gap: 18px; }
 .col { display: contents; }
@@ -132,7 +143,6 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
 /* Tap the day's name to jump to any date. A see-through date field sits on top, so the phone's own picker opens. */
 .day-pick { position: relative; flex: 1; min-width: 0; display: flex; justify-content: center; }
 .day-pick h2 { flex: 0 1 auto !important; cursor: pointer; }
-.day-pick h2::after { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 0 4px 8px; border-right: 2px solid var(--ink-soft); border-bottom: 2px solid var(--ink-soft); transform: rotate(45deg); vertical-align: middle; }
 .day-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; margin: 0; font-size: 16px; }
 .day-pick input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 /* Month: a calendar, Sunday first. Each day shows its timeline and hours; tap one to open it. */
@@ -159,9 +169,9 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
 .day-head { margin-bottom: 6px; min-height: 44px; }
 .day-head h2 { margin: 0; }
 .day-head .day-pick { flex: 0 1 auto; min-height: 44px; align-items: center; }
-.day-head .arrow { display: none; min-width: 36px; padding: 4px 10px; font-size: 18px; }
-@media (hover: hover) and (pointer: fine) { .day-head .arrow { display: block; } }   /* on a phone, swipe the day or tap its name */
-.day-head .arrow:disabled { opacity: .35; }
+.btn.arrow { display: none; min-width: 36px; padding: 4px 10px; font-size: 18px; }
+@media (hover: hover) and (pointer: fine) { .btn.arrow { display: block; } }   /* on a phone, swipe the day or tap its name */
+.btn.arrow:disabled { opacity: .35; }
 .btn.plus { width: 36px; padding: 0; display: grid; place-items: center; }
 .btn.plus::after { inset: -4px; }
 .btn.plus svg { width: 19px; height: 19px; }
@@ -220,9 +230,32 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
 .steps li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; font-size: 16px; line-height: 1.4; counter-increment: step; }
 .steps li::before { content: counter(step); width: 26px; height: 26px; border-radius: 50%; background: var(--fill); font-size: 14px; font-weight: 600; line-height: 26px; text-align: center; }
 
-/* Gap quiz */
-.gap-q { font-family: var(--display); font-size: 26px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
-.gap-sub { color: var(--ink-soft); margin: 0 0 14px; }
+/* Gap quiz: how far along, then the gap between what came before and after it. The upright bar is the day itself. */
+.gap-prog { margin: 0 4px 14px; }
+.gap-prog > div { display: flex; gap: 5px; margin-bottom: 8px; }
+.gap-prog > div.many { gap: 2px; }
+.gap-prog i { flex: 1; height: 5px; border-radius: 5px; background: var(--fill); transition: background-color .2s ease; }
+.gap-prog i.on { background: var(--spark); }
+.gap-prog p { margin: 0; font-size: 14px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.gap-prog b { font-weight: 600; color: var(--ink); }
+.gap-rail { display: flex; flex-direction: column; gap: 5px; padding-left: 18px; }
+.gap-side { display: grid; grid-template-columns: 4px 1fr; gap: 14px; align-items: center; min-height: 38px; }
+.gap-side:empty { display: none; }
+.gap-side .dot { width: 4px; height: 38px; border-radius: 2px; }
+.gap-side .n { font-weight: 600; font-size: 15px; }
+.gap-side .s { font-size: 13px; color: var(--ink-soft); }
+.gap-hole { border-left: 4px dashed var(--spark); padding: 10px 0 10px 14px; }
+.gap-q { font-family: var(--display); font-size: 23px; font-weight: 700; letter-spacing: -.02em; margin: 0 0 2px; font-variant-numeric: tabular-nums; }
+.gap-sub { color: var(--ink-soft); font-size: 14px; margin: 0; }
+#gap-swipe .ask { margin: 22px 4px 12px; font-size: 17px; }
+.tiles.usual .tile { min-height: 82px; border-radius: 17px; }
+.tiles.short .tile { min-height: 48px; border-radius: 13px; justify-content: center; }
+.tiles.short .t { margin: 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.two .btn { min-height: 46px; border-radius: 15px; font-size: 15px; }
+.gap-none { text-align: center; padding: 34px 16px; }
+.gap-none h2 { margin: 0 0 4px; }
+.gap-none .btn { margin-top: 16px; min-height: 44px; padding: 0 18px; }
 .seg { display: inline-flex; border-radius: 999px; padding: 3px; background: var(--fill); }
 .seg button { appearance: none; border: 0; background: transparent; color: var(--ink); font: 600 14px var(--body); padding: 6px 15px; min-height: 38px; border-radius: 999px; cursor: pointer; position: relative; }
 .seg button::after { content: ""; position: absolute; inset: -3px 0; }
@@ -574,8 +607,17 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
 
 <div class="app" id="app" hidden>
   <header class="top">
-    <h1 id="page-title">Ngayon</h1>
-    <span class="date" id="today-label"></span>
+    <div class="top-name">
+      <h1 id="page-title">Ngayon</h1>
+      <span class="date" id="today-label"></span>
+    </div>
+    <div class="top-side" id="gap-day" hidden>
+      <button class="btn arrow" id="gap-prev" aria-label="Nakaraang araw">‹</button>
+      <button class="btn arrow" id="gap-next" aria-label="Susunod na araw">›</button>
+      <button class="btn pill" id="gap-day-btn" type="button" aria-haspopup="true" aria-expanded="false"><span id="gap-title">Today</span></button>
+      <div class="menu" id="gap-menu" hidden></div>
+      <label class="menu-date" hidden id="gap-date"><span>Ibang araw…</span><input type="date" id="gap-pick" aria-label="Pumili ng araw"></label>
+    </div>
   </header>
   <p class="sync" id="sync">Kumokonekta…</p>
 
@@ -631,26 +673,24 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
 
   <!-- PUNAN -->
   <section id="view-gaps" class="view" hidden>
-    <div style="display:flex;flex-direction:column;gap:18px" class="day-swipe" id="gap-swipe">
-      <div class="card" style="padding:10px 12px">
-        <div class="day-nav" style="margin:0">
-          <button class="btn" id="gap-prev" aria-label="Nakaraang araw">‹</button>
-          <label class="day-pick"><h2 id="gap-title" style="margin:0">Today</h2><input type="date" id="gap-pick" aria-label="Pumili ng araw"></label>
-          <button class="btn" id="gap-next" aria-label="Susunod na araw">›</button>
+    <div class="day-swipe" id="gap-swipe">
+      <div id="gap-card">
+        <div class="gap-prog"><div id="gap-steps" aria-hidden="true"></div><p><b id="gap-count"></b><span id="gap-left"></span></p></div>
+        <div class="card gap-rail">
+          <div class="gap-side" id="gap-before"></div>
+          <div class="gap-hole"><p class="gap-q" id="gap-time"></p><p class="gap-sub" id="gap-sub">Anong ganap dito?</p></div>
+          <div class="gap-side" id="gap-after"></div>
         </div>
+        <p class="ask">Usually ito ginagawa mo</p>
+        <div class="tiles usual" id="gap-usual"></div>
+        <p class="ask" id="gap-more-h">Iba pa</p>
+        <div class="tiles short" id="gap-tiles"></div>
+        <div class="two"><button class="btn" id="gap-skip">Skip</button><button class="btn" id="gap-split">Hatiin ang oras</button></div>
       </div>
-      <div class="card" id="gap-card">
-        <p class="label" id="gap-count" style="color:var(--ink-soft);font-size:13px;margin:0"></p>
-        <p class="gap-q" id="gap-time"></p>
-        <p class="gap-sub" id="gap-sub">Anong ganap dito?</p>
-        <div class="tiles" id="gap-tiles"></div>
-        <div class="chips" style="margin-top:12px">
-          <button class="btn" id="gap-skip">Skip</button>
-        </div>
-      </div>
-      <div class="card" id="gap-done" hidden>
+      <div class="card gap-none" id="gap-done" hidden>
         <h2>Walang gaps</h2>
         <p class="empty" id="gap-done-text">Kumpleto today. Ang sipag, infairness.</p>
+        <button class="btn primary" id="gap-next-day" type="button" hidden></button>
       </div>
     </div>
   </section>
@@ -792,7 +832,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.12.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.13.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1341,7 +1381,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     "Kumpleto ang lahat ngayon": "Everything's already here", "wala ngayon": "missing now", "Walang logs sa version na 'to": "No logs in this version",
     "Papalitan nito ang logs ng araw na 'to ng laman ng version na 'to. May Undo pagkatapos.": "This swaps the day's logs for this version. You can Undo right after.",
     "Kasabay": "Multitasking", "Kasabay ng:": "Also doing:", "+ Kasabay": "+ Multitask", "+ Add Kasabay": "+ Add multitask",
-    "Anong ganap dito?": "What happened here?", "Walang gaps": "No gaps",
+    "Anong ganap dito?": "What happened here?", "Walang gaps": "No gaps", "Walang gaps sa last 7 days": "No gaps in the last 7 days",
+    "Usually ito ginagawa mo": "You usually do this", "Hatiin ang oras": "Split it up", "Ibang araw…": "Another day…",
     "Kumpleto today. Ang sipag, infairness.": "All caught up today. Look at you go.",
     "Saan napunta oras mo?": "Where'd your time go?", "Saan napupunta oras mo?": "Where does your time go?",
     "Favorite combo mo": "Your favorite combo", "Hati ang atensyon": "Split attention",
@@ -1465,8 +1506,9 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     [/^(.+), noted! Kasabay ng (.+)\.$/, "$1, noted! Also doing $2."],
     [/^(.+) · Kasabay: (.+)$/, "$1 · Also: $2"], [/^(.+) · ngayon$/, "$1 · now"], [/^(.+) – ngayon$/, "$1 – now"],
     [/^Kumpleto ang (.+)\. Love that for you\.$/, "$1 is all logged. Love that for you."],
-    [/^(.+)\. Anong ganap dito\?$/, "$1. What happened here?"],
-    [/^(\d+) (gaps?) na di pa naka-log$/, "$1 $2 not logged yet"],
+    [/^· (.+) ang di pa naka-log$/, "· $1 not logged yet"], [/^(\d+) (gaps?) sa last 7 days$/, "$1 $2 in the last 7 days"],
+    [/^(.+) na walang log\. Anong ganap dito\?$/, "$1 with no log. What happened here?"],
+    [/^hanggang (.+)$/, "until $1"], [/^mula (.+)$/, "from $1"], [/^Next: (.+)$/, "Next: $1"],
     [/^Main character mo that week: (.+)$/, "That week's main character: $1"],
     [/^Main character mo this week: (.+)$/, "This week's main character: $1"],
     [/^Main character mo this month: (.+)$/, "This month's main character: $1"],
@@ -1635,7 +1677,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.12.0";
+  const APP_VERSION = "v0.13.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -2225,6 +2267,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   // so a day you never opened the app isn't one big gap.
   function pendingGapDays() {
     const today = keyOf(Date.now()), out = [];
+    if (!current && !Object.keys(days).some(k => (days[k] || []).length)) return out;   // a new account has nothing to fill yet
     for (let i = 0; i < 7; i++) {
       const k = shiftDay(today, -i);
       if (i && !dayReady(k)) continue;
@@ -2389,7 +2432,6 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   function render() {
     if (leaving) return;
     const now = Date.now(), today = keyOf(now);
-    $("today-label").textContent = dayLabel(today);
     const vk = viewDay && viewDay < today ? viewDay : today, isToday = vk === today;
     $("day-title").textContent = dayName(vk);
     $("day-next").disabled = isToday; $("day-back").hidden = isToday;
@@ -2515,33 +2557,115 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     drawWho();
     nativeSync();
   }
+  // The line under the page's name: today's date, or on Gaps what the badge counts.
+  function drawSub() {
+    const gapsTab = !$("view-gaps").hidden, n = pendingGapDays().reduce((a, d) => a + d.n, 0);
+    $("today-label").textContent = gapsTab ? (n ? n + (n === 1 ? " gap" : " gaps") : "Walang gaps") + " sa last 7 days" : dayLabel(keyOf(Date.now()));
+    $("gap-day").hidden = !gapsTab;
+    if (!gapsTab) closeGapMenu();
+  }
+  // How far along this day is. Filled and skipped gaps drop off the list, so the total is remembered while the page is open.
+  let gapRun = { key: null, total: 0 };
+  // What you usually do at this time: the tiles that covered this stretch on the last 4 weeks' days, then the most used ones.
+  // What's right before or after the gap counts less, since that would have been logged as one.
+  function usualFor(key, g, near) {
+    const d0 = midnight(g.start), a = g.start - d0, b = g.end - d0, score = {}, all = {};
+    for (let i = 1; i <= 28; i++) {
+      const k = shiftDay(key, -i), m = midnight(new Date(k.replace(/-/g, "/")).getTime());
+      (days[k] || []).forEach(x => {
+        all[x.cat] = (all[x.cat] || 0) + (x.end - x.start);
+        const o = overlapMs(x, { start: m + a, end: m + b });
+        if (o >= MIN) score[x.cat] = (score[x.cat] || 0) + o / (b - a) * (near.includes(x.cat) ? .3 : 1);
+      });
+    }
+    const max = Math.max(1, ...Object.values(all));
+    const rank = id => (score[id] || 0) * 10 + (all[id] || 0) / max * (near.includes(id) || id === "tulog" ? .3 : 1);
+    return shownCats().map((c, i) => [c, rank(c.id), i]).sort((x, y) => y[1] - x[1] || x[2] - y[2]).slice(0, 3).map(x => x[0]);
+  }
+  // One tap: the whole gap becomes this tile. Undo takes it back.
+  function fillGap(key, g, cat) {
+    if (!dayReady(key)) return;
+    haptic("light");
+    const before = snapshotLogs(g.start, g.end);
+    addSession(cat, g.start, g.end);
+    fixedKas(cat, g.start, g.end);
+    render();
+    showUndo(fmtDur(g.end - g.start) + " na " + CAT[cat].name + ". Sakto, noted!", () => restoreLogs(before));
+  }
   function renderGaps() {
     const now = Date.now();
     const today = keyOf(now), key = gapDay && gapDay < today ? gapDay : today;
     const ready = dayReady(key), gaps = ready ? gapsFor(key) : [];
-    const badgeN = pendingGapDays().reduce((a, d) => a + d.n, 0);
+    const pending = pendingGapDays(), badgeN = pending.reduce((a, d) => a + d.n, 0);
     $("gap-badge").hidden = !badgeN; $("gap-badge").textContent = badgeN;
+    drawSub();
     $("gap-title").textContent = dayName(key);
     $("gap-next").disabled = key === today;
     if (!gaps.length) {
       $("gap-card").hidden = true; $("gap-done").hidden = false;
       $("gap-done").querySelector("h2").textContent = ready ? "Walang gaps" : "Sandali";
       $("gap-done-text").textContent = !ready ? "Kinukuha pa ang logs ng araw na 'to…" : key === today ? "Kumpleto today. Ang sipag, infairness." : "Kumpleto ang " + dayName(key) + ". Love that for you.";
+      const next = ready && pending.find(d => d.key !== key), b = $("gap-next-day");
+      b.hidden = !next;
+      if (next) { b.textContent = "Next: " + dayName(next.key); b.onclick = () => { gapDay = next.key < today ? next.key : null; renderGaps(); }; }
       return;
     }
     $("gap-card").hidden = false; $("gap-done").hidden = true;
-    const g = gaps[0];
-    $("gap-count").textContent = gaps.length + (gaps.length === 1 ? " gap" : " gaps") + " na di pa naka-log";
+    if (gapRun.key !== key || gapRun.total < gaps.length) gapRun = { key, total: gaps.length };
+    const g = gaps[0], at = gapRun.total - gaps.length;
+    const steps = $("gap-steps");
+    if (steps.children.length !== gapRun.total) steps.innerHTML = "<i></i>".repeat(gapRun.total);
+    steps.classList.toggle("many", gapRun.total > 14);
+    [...steps.children].forEach((x, i) => x.classList.toggle("on", i <= at));
+    $("gap-count").textContent = at + 1 + " of " + gapRun.total;
+    $("gap-left").textContent = " · " + fmtDur(gaps.reduce((a, x) => a + (x.end - x.start), 0)) + " ang di pa naka-log";
     $("gap-time").textContent = fmtTime(g.start) + " – " + fmtTime(g.end);
-    $("gap-sub").textContent = fmtDur(g.end - g.start) + ". Anong ganap dito?";
-    const gt = $("gap-tiles"); gt.innerHTML = "";
-    shownCats().forEach(c => gt.appendChild(tileButton(c, () => openAddLog({
-      key, start: g.start, end: g.end, cat: c.id,
-      title: fmtTime(g.start) + " – " + fmtTime(g.end),
-      gap: { end: g.end, before: null, filled: 0 }
-    }), false)));
+    $("gap-sub").textContent = fmtDur(g.end - g.start) + " na walang log. Anong ganap dito?";
+    const list = sessionsFor(key, true), prev = list.filter(x => x.end <= g.start + MIN).pop(), next = list.find(x => x.start >= g.end - MIN);
+    const side = (el, x, text) => {
+      el.innerHTML = ""; if (!x) return;
+      const c = CAT[x.cat] || { name: x.cat, c: "#999999" };
+      const dot = paint(document.createElement("span"), c.c); dot.classList.add("dot");
+      const n = document.createElement("div"), nn = document.createElement("div"), ss = document.createElement("div");
+      nn.className = "n"; nn.textContent = c.name; ss.className = "s"; ss.textContent = text;
+      n.append(nn, ss); el.append(dot, n);
+    };
+    side($("gap-before"), prev, prev && "hanggang " + fmtTime(prev.end));
+    side($("gap-after"), next, next && "mula " + fmtTime(next.start));
+    const usual = usualFor(key, g, [prev, next].filter(Boolean).map(x => x.cat)), rest = shownCats().filter(c => !usual.includes(c));
+    [[$("gap-usual"), usual], [$("gap-tiles"), rest]].forEach(([el, cats]) => {
+      el.innerHTML = "";
+      cats.forEach(c => el.appendChild(tileButton(c, () => fillGap(key, g, c.id), false)));
+      fitTiles(el);
+    });
+    $("gap-more-h").hidden = !rest.length;
+    $("gap-split").onclick = () => openAddLog({ key, start: g.start, end: g.end, title: fmtTime(g.start) + " – " + fmtTime(g.end), gap: { end: g.end, before: null, filled: 0 } });
     $("gap-skip").onclick = () => { skipped.add(skipKey(key, g)); saveSkipped(); gapsJump(); renderGaps(); };
   }
+  // The days menu: the last 7 days with the gaps each still has, which add up to the badge.
+  function closeGapMenu() {
+    if ($("gap-menu").hidden) return false;
+    $("gap-day").appendChild($("gap-date")); $("gap-date").hidden = true;   // the date field stays in the page, with its handlers
+    $("gap-menu").hidden = true; $("gap-day-btn").setAttribute("aria-expanded", "false");
+    return true;
+  }
+  function openGapMenu() {
+    const today = keyOf(Date.now()), cur = gapDay && gapDay < today ? gapDay : today, menu = $("gap-menu"), pending = pendingGapDays();
+    menu.innerHTML = "";
+    for (let i = 0; i < 7; i++) {
+      const k = shiftDay(today, -i), n = (pending.find(d => d.key === k) || { n: 0 }).n;
+      const b = document.createElement("button"), name = document.createElement("span"), v = document.createElement("b");
+      b.type = "button"; b.classList.toggle("on", k === cur);
+      name.textContent = dayName(k); v.textContent = n || ((days[k] || []).length ? "✓" : "");
+      b.append(name, v);
+      b.addEventListener("click", () => { gapDay = i ? k : null; closeGapMenu(); renderGaps(); });
+      menu.appendChild(b);
+    }
+    menu.appendChild($("gap-date")); $("gap-date").hidden = false;
+    menu.hidden = false; $("gap-day-btn").setAttribute("aria-expanded", "true");
+  }
+  $("gap-day-btn").addEventListener("click", () => { if (!closeGapMenu()) openGapMenu(); });
+  document.addEventListener("click", e => { if (!e.target.closest("#gap-day")) closeGapMenu(); });
   // One plain sentence on top of Week, then progress for each goal.
   const OVER_QUOTES = ["Baka mapano ka niyan.", "Hinay-hinay lang, bes.", "Pahinga rin pag may time.", "Sige ka, ikaw rin."];
   // A per-day goal you only need to hit some days of the week, like Gym 1.5h, 5x a week.
@@ -3120,6 +3244,13 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   $("add-log-cancel").addEventListener("click", closeAddLog);
   ["add-log-start", "add-log-end"].forEach(id => $(id).addEventListener("input", () => { $("add-log-err").hidden = true; }));
   $("add-log-wrap").addEventListener("click", e => { if (e.target.id === "add-log-wrap") closeAddLog(); });
+  // Same as logging it live: fixed hours run alongside as Kasabay.
+  function fixedKas(cat, start, end) {
+    schedules.forEach(s => {
+      const w = s.cat !== cat && schedSpan(s, start);
+      if (w && Math.min(end, w[1]) > Math.max(start, w[0])) addKas(s.cat, Math.max(start, w[0]), Math.min(end, w[1]));
+    });
+  }
   $("add-log-save").addEventListener("click", () => {
     const fail = text => { $("add-log-err").textContent = text; $("add-log-err").hidden = false; };
     if (!addLog.cat) { fail("Pili muna ng tile."); return; }
@@ -3140,10 +3271,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     addSession(cat, ns, ne, addLog.sub || undefined);
     if (gap) {
       gap.filled += ne - ns; gap.parts = (gap.parts || 0) + 1;
-      schedules.forEach(s => {   // same as logging it live: fixed hours run alongside as Kasabay
-        const w = s.cat !== cat && schedSpan(s, ns);
-        if (w && Math.min(ne, w[1]) > Math.max(ns, w[0])) addKas(s.cat, Math.max(ns, w[0]), Math.min(ne, w[1]));
-      });
+      fixedKas(cat, ns, ne);
       if (gap.end - ne >= MIN) {   // something's left, so ask about the rest right away: Jeep, then Lakad
         render();
         openAddLog({ key, start: ne, end: gap.end, cat, gap, title: "May natira pang " + fmtDur(gap.end - ne) });
@@ -3812,7 +3940,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       document.querySelector("nav.tabs .in").style.setProperty("--i", i);
       playOnce($("tab-glass"), "squish");
     }
-    if (k === "gaps" && $("view-gaps").hidden) { gapsJump(); renderGaps(); }
+    const toGaps = k === "gaps" && $("view-gaps").hidden;
     if (k === "week" && $("view-week").hidden) {
       $("view-week").classList.add("sweep");
       clearTimeout(sweepTimer);
@@ -3820,6 +3948,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     }
     Object.keys(tabs).forEach(j => { $(tabs[j]).hidden = j !== k; $("tab-" + j).classList.toggle("on", j === k); });
     $("page-title").textContent = $("tab-" + k).querySelector(".tl").textContent;
+    if (toGaps) { gapsJump(); gapRun = { key: null, total: 0 }; renderGaps(); } else drawSub();   // after the page shows, so tile names can be measured
     window.scrollTo(0, 0);
   }));
   // The glass bends what's behind it near the edges, where the browser can do that (Chromium, through an SVG
@@ -3952,7 +4081,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     });
   }
   datePicker($("day-pick"), () => viewDay, k => { viewDay = k; render(); });
-  datePicker($("gap-pick"), () => gapDay, k => { gapDay = k; renderGaps(); });
+  datePicker($("gap-pick"), () => gapDay, k => { gapDay = k; closeGapMenu(); renderGaps(); });
   $("gap-next").addEventListener("click", () => { gapDay = stepDay(gapDay, 1); renderGaps(); });
 
   // ---------- native app bridge ----------
@@ -4898,6 +5027,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       else return false;
       return true;
     }
+    if (closeGapMenu()) return true;
     if (openTab() === "now") return false;
     $("tab-now").click();
     return true;
@@ -4924,6 +5054,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     if (e.key === "Escape") {
       if (top) { if (field && CLOSE_BUTTON[top.id]) field.blur(); else closePopup(top); }
       else if (field) field.blur();
+      else if (closeGapMenu()) { /* closed */ }
       else if ($("toast").classList.contains("show")) hideToast();
       else return;
       e.preventDefault();
