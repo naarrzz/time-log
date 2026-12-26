@@ -754,7 +754,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.11.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.11.1 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1598,7 +1598,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.11.0";
+  const APP_VERSION = "v0.11.1";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -1934,9 +1934,10 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     }
     touched.forEach(k => saveDay(k));
   }
-  function switchTo(cat) {
+  // at: when it was tapped, for a tap made outside the app that gets here later.
+  function switchTo(cat, at) {
     haptic("light");
-    const now = Date.now();
+    const now = at || Date.now();
     viewDay = null;
     const back = lastSwitch && lastSwitch.cat === cat && now - lastSwitch.at < 5 * MIN ? lastSwitch : null;
     lastSwitch = current ? { cat: current.cat, at: now, kas: (current.kas || []).filter(k => !k.auto).map(k => k.cat), sub: current.sub } : null;
@@ -1958,10 +1959,11 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     if (resumed.length) { showToast("Balik sa " + CAT[cat].name + ". Tuloy ang Kasabay: " + resumed.map(c => CAT[c].name).join(", ") + ".", []); return; }
     showToast(CAT[cat].name + ", noted!" + (kas.length ? " Kasabay ng " + kas.map(k => CAT[k.cat].name).join(", ") + "." : ""), [15, 30, 60]);
   }
-  function stopNow() {
+  function stopNow(at) {
     if (!current) return;
-    lastSwitch = { cat: current.cat, at: Date.now(), kas: (current.kas || []).filter(k => !k.auto).map(k => k.cat), sub: current.sub };
-    closeCurrent(Date.now());
+    const now = at || Date.now();
+    lastSwitch = { cat: current.cat, at: now, kas: (current.kas || []).filter(k => !k.auto).map(k => k.cat), sub: current.sub };
+    closeCurrent(now);
     const name = CAT[current.cat].name;
     current = null;
     saveCurrent(); render();
@@ -2213,7 +2215,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     while (lum(c) > .183) c = c.map(x => x * .96);   // .183 is where white text reaches 4.5:1
     return { tile: "rgb(" + c.map(Math.round).join(",") + ")", on: "#fff" };
   }
-  // iPhone app: long press opens the real iOS menu (lift, blur, haptic). The app asks timeLogMenu for the items.
+  // iPhone and Android apps: long press opens the app's own menu (on iOS the real one: lift, blur, haptic). The app asks timeLogMenu for the items.
   let menuSeq = 0, menuItems = [];
   function menuEl(tag, items) {
     if (!window.timeLogNativeMenu) return document.createElement(tag);
@@ -2226,8 +2228,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   window.timeLogMenuRect = id => { const el = menuFor(id); if (!el) return null; const b = el.getBoundingClientRect(), p = el.classList.contains("row") ? 12 : 0; return [b.left - p, b.top, b.width + 2 * p, b.height]; };   // rows sit flush with the card, so give the copy some room
   window.timeLogMenuOpen = id => { const el = menuFor(id); if (el) el.click(); };
   document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href^="#m-"]')) e.preventDefault(); }, true);   // a row, not a page
-  function haptic(k) {   // hoisted: switchTo can run before this line does
-    try { if (window.timeLogNativeMenu) window.webkit.messageHandlers.timelog.postMessage(JSON.stringify({ haptic: k })); } catch (_) {}
+  function haptic(k) {   // iPhone and Android. Hoisted: it can run before nativeBridge is set, so it may throw
+    try { if (window.timeLogNativeMenu) nativeBridge.postMessage(JSON.stringify({ haptic: k })); } catch (_) {}
   }
 
   function tileButton(cat, onClick, isOn, menu) {
@@ -3738,7 +3740,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   swipeDays($("day-card"), "day-prev", "day-next");
   swipeDays($("gap-swipe"), "gap-prev", "gap-next");
   swipeDays($("week-card"), "week-prev", "week-next");
-  $("stop-btn").addEventListener("click", stopNow);
+  $("stop-btn").addEventListener("click", () => stopNow());
   $("extra-subs").addEventListener("click", () => { liveOpen = liveOpen === "subs" ? null : "subs"; render(); });
   $("extra-kas").addEventListener("click", () => { liveOpen = liveOpen === "kas" ? null : "kas"; render(); });
   function editLiveStart() {
@@ -3905,18 +3907,37 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   const appleBridge = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog;
   const nativeBridge = appleBridge || (window.TimeLogAndroid && typeof window.TimeLogAndroid.postMessage === "function" ? window.TimeLogAndroid : null);
   let nativeLast = "", nativePending = null, nativeQueue = [];
-  // One start or stop made without opening the app. It keeps the time of the tap, so the log starts then,
-  // not when the app got its connection back. Taps from before the last log started are dropped.
-  // startedAt: when the log that was running before this batch of taps began.
-  function applyQueued(q, startedAt) {
-    const at = Math.min(Date.now(), Number(q.at) || Date.now());
-    if (q.kind === "stop") { if (current && current.start < at) stopNow(); return; }
+  // After all the queued taps (applyQueued). A start that's still running goes on until now, so logs saved after it make room (newest log
+  // wins). Undo takes that start back.
+  let queuedStart = null;
+  function settleQueued() {
+    const q = queuedStart; queuedStart = null;
+    if (!q || !current || current.start !== q.at) return;
+    const now = Date.now(), touched = carve(q.at, now);
+    carveKas(q.at, now).forEach(k => touched.add(k));
+    touched.forEach(k => saveDay(k));
+    // A schedule that began after the tap runs alongside from its own start, like when a start is moved back.
+    const kas = current.kas || [], more = [];
+    schedules.forEach(s => {
+      const w = schedSpan(s, now);
+      if (w && w[0] > q.at && now >= w[0] && now < w[1] && s.cat !== current.cat && !kas.concat(more).some(k => k.cat === s.cat)) more.push({ cat: s.cat, start: w[0], auto: true, stop: w[1] });
+    });
+    if (more.length) { current.kas = kas.concat(more); saveCurrent(); }
+    if (touched.size || more.length) render();
+    if (now - q.at <= MIN && !touched.size) return;   // just now: what switchTo said is enough
+    const note = "Noted, " + CAT[current.cat].name + " since " + fmtTime(q.at) + ".";
+    if (touched.size || q.before.current) showUndo(note, () => restoreLogs(q.before)); else showToast(note, []);
+  }
+  // One start or stop made without opening the app. It keeps the time of the tap, so the log starts or ends then,
+  // not when the page got it. Taps from before the running log started are dropped.
+  function applyQueued(q) {
+    const at = Math.floor(Math.min(Date.now(), Number(q.at) || Date.now()));
+    if (q.kind === "stop") { if (current && current.start < at) stopNow(at); return; }
     if (q.kind !== "start" || !CAT[q.tile] || CAT[q.tile].hidden) return;
-    if (startedAt > at) return;
+    if (current && current.start > at) return;
     if (!(current && current.cat === q.tile)) {
-      switchTo(q.tile);
-      const late = Date.now() - at;
-      if (late > MIN) backdate(late / MIN);
+      queuedStart = { at, before: snapshotLogs(current ? current.start : at, Date.now() + 1) };
+      switchTo(q.tile, at);
     }
     if (!current) return;
     if (q.sub && !current.sub && subsOf(CAT[current.cat]).includes(q.sub)) current.sub = q.sub;
@@ -3932,6 +3953,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   let sentTap = null, sentAts = [];
   const withSent = c => {
     const q = sentTap;
+    if (q && q.kind === "stop") return c && c.start < Math.floor(q.at) ? null : c;
     if (!q || !CAT[q.tile] || (c && (c.start >= Math.floor(q.at) || c.cat === q.tile))) return c;
     return { cat: q.tile, start: Math.floor(q.at), kas: (q.kasabay || []).filter(k => CAT[k] && k !== q.tile).map(k => ({ cat: k, start: Math.floor(q.at) })), sub: q.sub && subsOf(CAT[q.tile]).includes(q.sub) ? q.sub : undefined };
   };
@@ -3986,12 +4008,12 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       // (offline) or the app was closed first. A tap can come twice, so the ones already done are remembered.
       let done = [];
       try { done = JSON.parse(localStorage.getItem("timelog-queue-done") || "[]"); } catch (e) {}
-      const startedAt = current ? current.start : 0;
       list.slice().sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0)).forEach(q => {
         if (done.includes(q.at)) return;
-        applyQueued(q, startedAt);
+        applyQueued(q);
         done.push(q.at);
       });
+      settleQueued();
       try { localStorage.setItem("timelog-queue-done", JSON.stringify(done.slice(-100))); } catch (e) {}
       if (list.length) nativeBridge.postMessage(JSON.stringify({ queueDone: list.map(q => q.at) }));
     }
@@ -4048,7 +4070,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     // The Looks choice, so the app's own bar and pop ups match it: Dim counts as dark.
     const th = document.documentElement.dataset.theme;
     const scheme = !th ? "auto" : th === "light" ? "light" : "dark";
-    const text = JSON.stringify({ ui: { tab, show: !covered, badge, scheme } });
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();   // for the status bar area
+    const text = JSON.stringify({ ui: { tab, show: !covered, badge, scheme, bg } });
     if (text !== nativeUiLast) { nativeUiLast = text; nativeBridge.postMessage(text); }
   }
   if (nativeBridge) {
@@ -4800,9 +4823,31 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   $("kb-close").addEventListener("click", closeKeys);
   $("kb-wrap").addEventListener("click", e => { if (e.target.id === "kb-wrap") closeKeys(); });
 
-  // Esc closes the pop up on top the same way tapping outside it does. These two have no tap outside; an invite isn't
-  // thrown away by a key.
-  const ESC_BUTTON = { "cats-wrap": "cats-cancel", "reset3-wrap": "reset3-no", "join-wrap": "" };
+  // Closes the pop up on top the same way tapping outside it does, for Esc and for Android's Back button. Two have no
+  // tap outside and use a button. An invite is only put away, not turned down: it asks again on the next open.
+  const CLOSE_BUTTON = { "cats-wrap": "cats-cancel", "reset3-wrap": "reset3-no" };
+  const topPopup = () => [...document.querySelectorAll(".sheet-wrap.show")].pop();
+  function closePopup(top) {
+    if (top.id === "join-wrap") top.classList.remove("show");
+    else if (top.id === "rs-wrap" && !$("rs-back").hidden) $("rs-back").click();   // from one version back to the list
+    else if (CLOSE_BUTTON[top.id]) $(CLOSE_BUTTON[top.id]).click();
+    else top.click();
+  }
+  // Android's Back button. True: something closed or went back. False: nothing left, so the app may close.
+  window.timeLogBack = () => {
+    const top = topPopup();
+    if (top) { closePopup(top); return true; }
+    if ($("app").hidden) return false;
+    if (!$("quiz").hidden) {
+      if (!$("quiz-back").hidden) $("quiz-back").click();
+      else if (quiz.again) $("quiz-skip").click();   // opened from Reset logs: the tiles stay
+      else return false;
+      return true;
+    }
+    if (openTab() === "now") return false;
+    $("tab-now").click();
+    return true;
+  };
   const openTab = () => Object.keys(tabs).find(k => !$(tabs[k]).hidden) || "now";
   function goToday() {
     if (openTab() === "week") { weekOff = 0; monthOff = 0; renderWeek(); }
@@ -4821,12 +4866,10 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     if (e.defaultPrevented || e.isComposing || e.repeat || $("app").hidden || !$("quiz").hidden) return;
     const field = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
     if (!field) document.documentElement.classList.add("kb");
-    const top = [...document.querySelectorAll(".sheet-wrap.show")].pop();
+    const top = topPopup();
     if (e.key === "Escape") {
-      if (top) {
-        const btn = ESC_BUTTON[top.id];
-        if (btn === undefined) top.click(); else if (btn && field) field.blur(); else if (btn) $(btn).click();
-      } else if (field) field.blur();
+      if (top) { if (field && CLOSE_BUTTON[top.id]) field.blur(); else closePopup(top); }
+      else if (field) field.blur();
       else if ($("toast").classList.contains("show")) hideToast();
       else return;
       e.preventDefault();
@@ -4861,7 +4904,18 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     $("login-err").hidden = !error;
     $("login-err").textContent = error || "";
   }
+  // "1": using the app without an account, so the next open goes straight in. "0": chose an account or the login screen.
+  const setGuest = on => { try { localStorage.setItem("timelog-guest", on ? "1" : "0"); } catch (e) {} };
+  function isGuest() {
+    if (pendingJoin()) return false;   // came from an invite link, which needs an account
+    try {
+      const v = localStorage.getItem("timelog-guest");
+      // From before this was kept: logs here, and never signed in on this device.
+      return v === "1" || (v === null && !!localStorage.getItem("oraslog") && !localStorage.getItem("timelog-wrote"));
+    } catch (e) { return false; }
+  }
   function goLocal() {
+    setGuest(true);
     let hadLocal = false;
     try { hadLocal = !!localStorage.getItem("oraslog"); } catch (e) {}
     mode = "local"; localLoad();
@@ -4898,7 +4952,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
   function onListenError(e) { setSync(errorText(e, "Nawala ang koneksyon sa data. I-refresh mamaya."), true); }
   function startDb(user) {
-    root = "users/" + user.uid; mode = "db";
+    root = "users/" + user.uid; mode = "db"; setGuest(false);
     try { localStorage.removeItem("timelog-clear"); } catch (e) {}   // this copy is in use again
     showApp();
     setSync("Kumokonekta…");
@@ -5076,7 +5130,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   };
   $("login-google").addEventListener("click", () => {
     if (!auth) return;
-    if (nativeGoogle) { window.webkit.messageHandlers.timelog.postMessage('{"googleSignIn":true}'); return; }
+    if (nativeGoogle) { nativeBridge.postMessage('{"googleSignIn":true}'); return; }
     const prov = new firebase.auth.GoogleAuthProvider();
     prov.setCustomParameters({ prompt: "select_account" });
     const fail = googleFail;
@@ -5089,7 +5143,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   });
   $("guest-btn").addEventListener("click", goLocal);
   $("signout-btn").addEventListener("click", () => {
-    if (mode !== "db") { location.reload(); return; }
+    if (mode !== "db") { setGuest(false); location.reload(); return; }
     const pending = Object.values(syncMeta).some(m => m.hasPendingWrites);
     if (pending && !confirm("May logs pang hindi naka-sync. Mag-sign out pa rin?")) return;
     // The iPhone app forgets its token right away. The server is told too, but signing out doesn't wait long for it.
@@ -5538,7 +5592,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
         if (!pass) throw plain("I-type muna ang password mo.");
         await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pass));
       } else if (how === "google.com" && nativeGoogle) {
-        const cred = await within(new Promise((ok, no) => { reauth = { ok, no }; window.webkit.messageHandlers.timelog.postMessage('{"googleSignIn":true}'); }), 180000).finally(() => { reauth = null; });
+        const cred = await within(new Promise((ok, no) => { reauth = { ok, no }; nativeBridge.postMessage('{"googleSignIn":true}'); }), 180000).finally(() => { reauth = null; });
         await u.reauthenticateWithCredential(cred);
       } else if (how === "google.com" && !standalone && !inAppShell) {
         const g = new firebase.auth.GoogleAuthProvider(); g.setCustomParameters({ login_hint: u.email || "" });
@@ -5640,7 +5694,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
   // Last step on this device: its copy of the data, then back to the login screen. The theme and language stay.
   async function forgetDevice(what) {
-    leaving = true;
+    leaving = true; setGuest(false);
     try {
       ["timelog-wrote", "timelog-device", "timelog-hist", "timelog-skipped", "timelog-queue-done", "timelog-sharecopy"].concat(what === "guest" ? "oraslog" : []).forEach(k => localStorage.removeItem(k));
       sessionStorage.removeItem("timelog-join");
@@ -5706,7 +5760,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   // ---------- start ----------
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
   if (!window.firebase || !firebase.auth || !firebase.firestore) {
-    showLogin("Hindi ma-load ang sync. I-check ang internet tapos buksan ulit.");
+    if (isGuest()) goLocal(); else showLogin("Hindi ma-load ang sync. I-check ang internet tapos buksan ulit.");
   } else {
     firebase.initializeApp(FB_CONFIG);
     auth = firebase.auth();
@@ -5723,7 +5777,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     auth.getRedirectResult().catch(err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); });
     auth.onAuthStateChanged(user => {
       if (user) { if (mode !== "db") startDb(user); }
-      else { dropPhoneToken(); if (mode !== "local") { showLogin(); if (!leaving) deletedNote(); } }
+      else { dropPhoneToken(); if (mode === "loading" && isGuest()) goLocal(); else if (mode !== "local") { showLogin(); if (!leaving) deletedNote(); } }
     });
   }
 })();

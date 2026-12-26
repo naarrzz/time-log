@@ -14,9 +14,10 @@
   const pick = new URLSearchParams(location.search).get("lang") || saved || (/^(fil|tl)/i.test(navigator.language || "") ? "fil" : "en");
   document.documentElement.lang = pick === "fil" ? "fil" : "en";
   if (th && th !== "auto") document.documentElement.dataset.theme = th;
-  // Inside the iPhone and Mac apps: their tab bar steps aside while this page is open.
-  const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog;
-  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: !th || th === "auto" ? "auto" : th === "light" ? "light" : "dark" } }));
+  // Inside the apps: their tab bar steps aside while this page is open, and the status bar area gets this page's color.
+  const app = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog) || window.TimeLogAndroid;
+  const auto = !th || th === "auto", dark = auto ? matchMedia("(prefers-color-scheme: dark)").matches : th !== "light";
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1C1C1E" : dark ? "#000000" : "#F2F2F7" } }));
 })();
 </script>
 <style>
@@ -60,7 +61,7 @@ html[lang=en] [data-l=fil],html[lang=fil] [data-l=en]{display:none}
 
 <section>
 <h2>Without an account</h2>
-<p>Your logs stay in that browser or app and are not sent to us. If you clear its data or lose the device, they are gone, so keep a backup.</p>
+<p>Your logs stay in that browser or app and are not sent to us. If you clear its data or lose the device, they are gone, so keep a backup. On Android, logs made without an account can be part of your phone's own Google backup, if you have that on.</p>
 </section>
 
 <section>
@@ -130,7 +131,7 @@ html[lang=en] [data-l=fil],html[lang=fil] [data-l=en]{display:none}
 
 <section>
 <h2>Pag walang account</h2>
-<p>Nasa browser o app lang na 'yon ang logs mo at hindi pinapadala sa amin. Pag na-clear ang data o nawala ang device, wala na rin ang logs, kaya mag-backup ka.</p>
+<p>Nasa browser o app lang na 'yon ang logs mo at hindi pinapadala sa amin. Pag na-clear ang data o nawala ang device, wala na rin ang logs, kaya mag-backup ka. Sa Android, pwedeng kasama ang logs na 'to sa sariling Google backup ng phone mo, kung naka-on 'yon.</p>
 </section>
 
 <section>
