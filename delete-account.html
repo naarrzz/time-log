@@ -17,14 +17,14 @@
   // Inside the apps: their tab bar steps aside while this page is open, and the status bar area gets this page's color.
   const app = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog) || window.TimeLogAndroid;
   const auto = !th || th === "auto", dark = auto ? matchMedia("(prefers-color-scheme: dark)").matches : th !== "light";
-  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1C1C1E" : dark ? "#000000" : "#F2F2F7" } }));
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1E2624" : dark ? "#0F1413" : "#F7F5EB" } }));
 })();
 </script>
 <style>
-:root{--bg:#F2F2F7;--surface:#FFF;--ink:#000;--soft:#6C6C70;--line:#D1D1D6;--fill:rgba(120,120,128,.12);--accent:#0071E3;--pill:#FFF;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
-:root[data-theme=dim]{--bg:#1C1C1E;--surface:#2C2C2E;--ink:#F5F5F7;--soft:#AEAEB2;--line:#48484A;--fill:rgba(120,120,128,.28);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
+:root{--bg:#F7F5EB;--surface:#FFF;--ink:#16201D;--soft:#55605A;--line:#DCDBD0;--fill:rgba(96,108,88,.13);--accent:#AB3B0B;--btn:#16201D;--btn-ink:#F7F5EB;--pill:#FFF;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#0F1413;--surface:#1A2220;--ink:#F7F5EB;--soft:#A3AEA8;--line:#303A36;--fill:rgba(190,205,195,.13);--accent:#FF9A62;--btn:#F7F5EB;--btn-ink:#16201D;--pill:#46524D;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0F1413;--surface:#1A2220;--ink:#F7F5EB;--soft:#A3AEA8;--line:#303A36;--fill:rgba(190,205,195,.13);--accent:#FF9A62;--btn:#F7F5EB;--btn-ink:#16201D;--pill:#46524D;color-scheme:dark}
+:root[data-theme=dim]{--bg:#1E2624;--surface:#2A3431;--ink:#F3F1E8;--soft:#B3BDB7;--line:#404B47;--fill:rgba(190,205,195,.15);--accent:#FFBD96;--btn:#F3F1E8;--btn-ink:#16201D;--pill:#55625D;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:680px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
@@ -34,10 +34,9 @@ a{color:var(--accent)}nav a{text-decoration:none;padding:10px 0}
 .seg button{appearance:none;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:13px;line-height:1;padding:9px 14px;border-radius:999px;cursor:pointer}
 :lang(fil) .seg [data-pick=fil],:lang(en) .seg [data-pick=en]{background:var(--pill);box-shadow:0 1px 3px rgba(0,0,0,.18)}
 h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}h2{font-size:18px;margin:12px 0 4px}
-section{background:var(--surface);border-radius:16px;padding:4px 16px 10px;margin-top:14px}
+section{background:var(--surface);border-radius:20px;padding:4px 16px 10px;margin-top:14px}
 p,li{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}.soft{color:var(--soft);font-size:14px}
-.go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:12px 20px;margin:4px 0}
-:root:not([data-theme=light]) .go{background:#0071E3}
+.go{display:inline-block;background:var(--btn);color:var(--btn-ink);text-decoration:none;font-weight:600;border-radius:999px;padding:12px 20px;margin:4px 0}
 html[lang=en] [data-l=fil],html[lang=fil] [data-l=en]{display:none}
 </style>
 </head>
