@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Delete your Time Log account</title>
+<meta name="description" content="How to delete your Time Log account or only your Time Log data, in the app or without it.">
+<link rel="icon" type="image/png" href="favicon.png">
+<script>
+// Language: the link's ?lang, then the app's setting on this device, then the browser's. The theme follows the app too.
+(() => {
+  let saved = null, th = null;
+  try { saved = localStorage.getItem("timelog-lang"); th = localStorage.getItem("timelog-theme"); } catch (e) {}
+  const pick = new URLSearchParams(location.search).get("lang") || saved || (/^(fil|tl)/i.test(navigator.language || "") ? "fil" : "en");
+  document.documentElement.lang = pick === "fil" ? "fil" : "en";
+  if (th && th !== "auto") document.documentElement.dataset.theme = th;
+  // Inside the iPhone and Mac apps: their tab bar steps aside while this page is open.
+  const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog;
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: !th || th === "auto" ? "auto" : th === "light" ? "light" : "dark" } }));
+})();
+</script>
+<style>
+:root{--bg:#F2F2F7;--surface:#FFF;--ink:#000;--soft:#6C6C70;--line:#D1D1D6;--fill:rgba(120,120,128,.12);--accent:#0071E3;--pill:#FFF;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
+:root[data-theme=dim]{--bg:#1C1C1E;--surface:#2C2C2E;--ink:#F5F5F7;--soft:#AEAEB2;--line:#48484A;--fill:rgba(120,120,128,.28);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:680px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+a{color:var(--accent)}nav a{text-decoration:none;padding:10px 0}
+.seg{display:flex;background:var(--fill);border-radius:999px;padding:3px}
+.seg button{appearance:none;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:13px;line-height:1;padding:9px 14px;border-radius:999px;cursor:pointer}
+:lang(fil) .seg [data-pick=fil],:lang(en) .seg [data-pick=en]{background:var(--pill);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}h2{font-size:18px;margin:12px 0 4px}
+section{background:var(--surface);border-radius:16px;padding:4px 16px 10px;margin-top:14px}
+p,li{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}.soft{color:var(--soft);font-size:14px}
+.go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:12px 20px;margin:4px 0}
+:root:not([data-theme=light]) .go{background:#0071E3}
+html[lang=en] [data-l=fil],html[lang=fil] [data-l=en]{display:none}
+</style>
+</head>
+<body><main>
+<nav><a href="./"><span data-l="en">‹ Time Log</span><span data-l="fil">‹ Time Log</span></a><div class="seg" role="group" aria-label="Language"><button type="button" data-pick="fil">Filipino</button><button type="button" data-pick="en">English</button></div></nav>
+
+<div data-l="en">
+<h1>Delete your Time Log account</h1>
+<p class="soft">Time Log by Narz Angelo Alcaide · time.narzangelo.com, iPhone, Android and Mac</p>
+
+<section>
+<h2>Do it yourself, in the app or on the web</h2>
+<p>You don't need to install anything. This works in any browser:</p>
+<p><a class="go" href="./">Open Time Log</a></p>
+<ol>
+<li>Log in with the account you want to delete.</li>
+<li>Go to <b>Settings</b> and find <b>Account</b> near the bottom.</li>
+<li>Tap <b>Delete account</b> and choose:
+<ul><li><b>Delete my whole account:</b> Time Log, Punla and your sign-in.</li><li><b>Delete Time Log data only:</b> your sign-in and Punla stay.</li></ul></li>
+<li>Type DELETE, confirm it's you if asked, then tap <b>Delete</b>.</li>
+</ol>
+<p>It happens right away and can't be undone. Tap <b>Backup first</b> if you want a copy of your logs.</p>
+<p class="soft">Time Log and Punla, our money tracker, share one sign-in. That's why deleting the whole account also deletes Punla.</p>
+</section>
+
+<section>
+<h2>Can't log in?</h2>
+<p>Email <a href="mailto:support@narzangelo.com?subject=Delete%20my%20Time%20Log%20account">support@narzangelo.com</a> from the address you sign in with, with the subject "Delete my Time Log account". Say if you want the whole account or only your Time Log data deleted. We may ask you to confirm it's you. We delete it within 30 days.</p>
+</section>
+
+<section>
+<h2>What is deleted</h2>
+<p>With both choices:</p>
+<ul>
+<li>Every log and its History copies, your tiles, goals, schedules and what's running now</li>
+<li>Sharing: the copies other people could see, and your place in what others shared with you</li>
+<li>The connection of your watch, of widgets and shortcuts on your phone, and of Claude. If you use the watch with Punla, connect it again there.</li>
+<li>The copy kept on the device you delete from</li>
+</ul>
+<p>With the whole account, also:</p>
+<ul>
+<li>Everything in Punla: accounts, entries, budgets, settings, warranties, your bank email address, and your Pro. Deleting doesn't refund a purchase; ask the store for that.</li>
+<li>Your Punla household: if you own it, it is deleted for everyone in it. If not, you and the entries you shared are removed.</li>
+<li>Your sign-in: email, name, and password or Google link</li>
+</ul>
+</section>
+
+<section>
+<h2>What stays</h2>
+<ul>
+<li><b>With Time Log data only:</b> your sign-in and everything in Punla.</li>
+<li><b>Backup files you saved.</b> Delete them on your device.</li>
+<li><b>Your other devices</b> can still hold an offline copy. Remove the app there, or clear the site's data in the browser. If a device had logs that weren't synced yet and you deleted only your Time Log data, those logs can come back when it goes online.</li>
+<li><b>Logs made without an account</b> stay in that browser or app. To remove them, open it there and use Settings → Delete data here.</li>
+<li><b>Logs someone else added to their own Time Log</b> from what you shared.</li>
+<li><b>Coaching records.</b> If you are also a coaching client of Narz, your client file and signed agreement are kept separately. Email us about those.</li>
+<li><b>Google's backups:</b> it can take up to 180 days before your sign-in is gone from them.</li>
+</ul>
+</section>
+<p class="soft"><a data-page="privacy.html" href="privacy.html">Privacy</a></p>
+</div>
+
+<div data-l="fil">
+<h1>I-delete ang Time Log account mo</h1>
+<p class="soft">Time Log by Narz Angelo Alcaide · time.narzangelo.com, iPhone, Android at Mac</p>
+
+<section>
+<h2>Ikaw mismo, sa app o sa web</h2>
+<p>Walang kailangang i-install. Gumagana ito sa kahit anong browser:</p>
+<p><a class="go" href="./">Buksan ang Time Log</a></p>
+<ol>
+<li>Mag-login gamit ang account na ide-delete mo.</li>
+<li>Pumunta sa <b>Settings</b> at hanapin ang <b>Account</b> sa bandang baba.</li>
+<li>I-tap ang <b>Delete account</b> at pumili:
+<ul><li><b>Delete my whole account:</b> Time Log, Punla at ang sign-in mo.</li><li><b>Delete Time Log data only:</b> maiiwan ang sign-in at Punla mo.</li></ul></li>
+<li>I-type ang DELETE, i-confirm na ikaw 'yan kung tatanungin, tapos i-tap ang <b>Delete</b>.</li>
+</ol>
+<p>Agad itong mangyayari at hindi na maibabalik. I-tap ang <b>Backup muna</b> kung gusto mo ng kopya ng logs mo.</p>
+<p class="soft">Iisang sign-in ang gamit ng Time Log at Punla, ang money tracker namin. Kaya pag buong account ang dinelete, kasama ang Punla.</p>
+</section>
+
+<section>
+<h2>Hindi ka maka-login?</h2>
+<p>Mag-email sa <a href="mailto:support@narzangelo.com?subject=Delete%20my%20Time%20Log%20account">support@narzangelo.com</a> gamit ang email na pang-login mo, na may subject na "Delete my Time Log account". Sabihin kung buong account o Time Log data lang ang ide-delete. Baka tanungin ka namin para siguradong ikaw 'yan. Ide-delete namin ito sa loob ng 30 days.</p>
+</section>
+
+<section>
+<h2>Ano ang made-delete</h2>
+<p>Sa parehong choice:</p>
+<ul>
+<li>Lahat ng log at mga kopya nito sa History, tiles, goals, schedules at yung tumatakbo ngayon</li>
+<li>Sharing: yung mga kopyang nakikita ng iba, at yung access mo sa shine-share ng iba</li>
+<li>Connection ng watch mo, ng widgets at shortcuts sa phone mo, at ng Claude. Kung gamit mo ang watch sa Punla, i-connect ulit doon.</li>
+<li>Yung kopya sa device kung saan ka nag-delete</li>
+</ul>
+<p>Pag buong account, pati ang:</p>
+<ul>
+<li>Lahat ng nasa Punla: accounts, entries, budgets, settings, warranties, bank email address, at Pro mo. Walang refund ang pag-delete; sa store ka hihingi noon.</li>
+<li>Punla household mo: kung ikaw ang may-ari, made-delete ito para sa lahat. Kung hindi, matatanggal ka at ang mga entry na shinare mo.</li>
+<li>Sign-in mo: email, pangalan, at password o Google link</li>
+</ul>
+</section>
+
+<section>
+<h2>Ano ang maiiwan</h2>
+<ul>
+<li><b>Pag Time Log data lang:</b> sign-in mo at lahat ng nasa Punla.</li>
+<li><b>Mga backup file na na-save mo.</b> I-delete mo sa device mo.</li>
+<li><b>Iba mong device:</b> pwedeng may offline na kopya pa. Tanggalin ang app doon, o i-clear ang site data sa browser. Kung may logs doon na hindi pa naka-sync at Time Log data lang ang dinelete mo, pwedeng bumalik ang mga 'yon pag nag-online ang device.</li>
+<li><b>Logs na ginawa nang walang account:</b> nasa browser o app pa rin na 'yon. Para tanggalin, buksan doon at gamitin ang Settings → Burahin ang data dito.</li>
+<li><b>Logs na idinagdag ng iba sa sarili nilang Time Log</b> galing sa shinare mo.</li>
+<li><b>Coaching records.</b> Kung coaching client ka rin ni Narz, hiwalay ang client file at pinirmahan mong agreement. Mag-email sa amin tungkol doon.</li>
+<li><b>Backups ng Google:</b> pwedeng umabot ng 180 days bago mawala doon ang sign-in mo.</li>
+</ul>
+</section>
+<p class="soft"><a data-page="privacy.html" href="privacy.html">Privacy</a></p>
+</div>
+</main>
+<script>
+const show = () => {
+  document.querySelectorAll("[data-pick]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === document.documentElement.lang ? "true" : "false"));
+  document.querySelectorAll("a[data-page]").forEach(a => { a.href = a.dataset.page + "?lang=" + document.documentElement.lang; });
+};
+document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { document.documentElement.lang = b.dataset.pick; show(); }));
+show();
+</script>
+</body>
+</html>

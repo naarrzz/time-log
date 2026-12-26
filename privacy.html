@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Time Log: Privacy</title>
+<meta name="description" content="What Time Log saves, where, for how long, and how to delete it.">
+<link rel="icon" type="image/png" href="favicon.png">
+<script>
+// Language: the link's ?lang, then the app's setting on this device, then the browser's. The theme follows the app too.
+(() => {
+  let saved = null, th = null;
+  try { saved = localStorage.getItem("timelog-lang"); th = localStorage.getItem("timelog-theme"); } catch (e) {}
+  const pick = new URLSearchParams(location.search).get("lang") || saved || (/^(fil|tl)/i.test(navigator.language || "") ? "fil" : "en");
+  document.documentElement.lang = pick === "fil" ? "fil" : "en";
+  if (th && th !== "auto") document.documentElement.dataset.theme = th;
+  // Inside the iPhone and Mac apps: their tab bar steps aside while this page is open.
+  const app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog;
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: !th || th === "auto" ? "auto" : th === "light" ? "light" : "dark" } }));
+})();
+</script>
+<style>
+:root{--bg:#F2F2F7;--surface:#FFF;--ink:#000;--soft:#6C6C70;--line:#D1D1D6;--fill:rgba(120,120,128,.12);--accent:#0071E3;--pill:#FFF;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--surface:#1C1C1E;--ink:#FFF;--soft:#98989F;--line:#38383A;--fill:rgba(120,120,128,.24);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
+:root[data-theme=dim]{--bg:#1C1C1E;--surface:#2C2C2E;--ink:#F5F5F7;--soft:#AEAEB2;--line:#48484A;--fill:rgba(120,120,128,.28);--accent:#4DA3FF;--pill:#636366;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:680px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+nav{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+a{color:var(--accent)}nav a{text-decoration:none;padding:10px 0}
+.seg{display:flex;background:var(--fill);border-radius:999px;padding:3px}
+.seg button{appearance:none;border:0;background:none;color:var(--ink);font:inherit;font-weight:600;font-size:13px;line-height:1;padding:9px 14px;border-radius:999px;cursor:pointer}
+:lang(fil) .seg [data-pick=fil],:lang(en) .seg [data-pick=en]{background:var(--pill);box-shadow:0 1px 3px rgba(0,0,0,.18)}
+h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}h2{font-size:18px;margin:12px 0 4px}
+section{background:var(--surface);border-radius:16px;padding:4px 16px 10px;margin-top:14px}
+p,li{margin:8px 0}ul,ol{margin:8px 0;padding-left:22px}.soft{color:var(--soft);font-size:14px}
+.go{display:inline-block;background:var(--accent);color:#fff;text-decoration:none;font-weight:600;border-radius:999px;padding:12px 20px;margin:4px 0}
+:root:not([data-theme=light]) .go{background:#0071E3}
+html[lang=en] [data-l=fil],html[lang=fil] [data-l=en]{display:none}
+</style>
+</head>
+<body><main>
+<nav><a href="./"><span data-l="en">‹ Time Log</span><span data-l="fil">‹ Time Log</span></a><div class="seg" role="group" aria-label="Language"><button type="button" data-pick="fil">Filipino</button><button type="button" data-pick="en">English</button></div></nav>
+
+<div data-l="en">
+<h1>Time Log privacy</h1>
+<p class="soft">Time Log by Narz Angelo Alcaide · Updated December 26, 2026</p>
+<p>Time Log shows you where your hours go. Your logs are yours: there are no ads, no trackers and no analytics, and your data is never sold.</p>
+
+<section>
+<h2>What is saved when you have an account</h2>
+<ul>
+<li><b>Your logs:</b> the tile, start, end, label and what you did alongside it. Also your tiles, goals, schedules and what's running now.</li>
+<li><b>Your sign-in:</b> your email address. With Google sign-in, also your name and the link to your profile picture. Your password goes to Google Firebase, which keeps only a scrambled form. We can't read it.</li>
+<li><b>History:</b> when a day changes, a copy of that day is kept so you can restore it. It has the time, the kind of device (like "Safari on iPhone"), the app version and a random ID for that device. One copy per device every 10 minutes at most.</li>
+</ul>
+<p>All of it is in your own space in Google Firebase, so it syncs between your devices. Each device also keeps a copy so the app works offline. Other users can't read your space. Narz runs the database and can open it to keep the app working or when you ask for help.</p>
+</section>
+
+<section>
+<h2>Without an account</h2>
+<p>Your logs stay in that browser or app and are not sent to us. If you clear its data or lose the device, they are gone, so keep a backup.</p>
+</section>
+
+<section>
+<h2>Sharing</h2>
+<p>Off unless you invite someone. You pick what each person sees: only the logs you mark Shared, weekly totals, or your full log. Tiles you hide are never included. Your app puts copies of only those logs, with your name, in a space the two of you can read. Stop sharing any time and the copies are deleted.</p>
+</section>
+
+<section>
+<h2>The phone and Mac apps</h2>
+<ul>
+<li><b>Widgets, reminders and the live timer</b> are made on your device.</li>
+<li><b>Widget and shortcut taps</b> can be saved with the app closed. They go through our server on Cloudflare, which writes them to your logs and doesn't keep them. For this the server keeps a scrambled key, your account ID, the random device ID, and when the key was made and last used. The key is deleted when you sign out, or after 180 days without use.</li>
+<li><b>The Android app from our website</b> asks GitHub if there is a new version. Nothing from your account is sent.</li>
+</ul>
+</section>
+
+<section>
+<h2>If you connect a watch or Claude</h2>
+<p>Both are optional and use the same Cloudflare server. A connect code works for 10 minutes. After that the server keeps a scrambled key, your account ID, and when the key was made and last used.</p>
+<ul>
+<li><b>Watch:</b> until you tap Disconnect watch, or after 180 days without use.</li>
+<li><b>Claude:</b> it can read and add logs when you ask it to. What it reads is then covered by Anthropic's own privacy policy. The connection stays until you delete your data or email us to remove it.</li>
+</ul>
+</section>
+
+<section>
+<h2>Punla uses the same sign-in</h2>
+<p>Punla is our money tracker. One account works in both apps, but each keeps its own data. See <a href="https://punla.app/privacy">Punla's privacy page</a>.</p>
+</section>
+
+<section>
+<h2>Who runs the servers</h2>
+<p>Google Firebase holds the sign-in and your data. Cloudflare runs the server for taps, watch and Claude, and passes along Google sign-in. GitHub hosts this website. They can keep technical logs, such as IP addresses, under their own policies. Firebase keeps sign-in IP addresses for a few weeks.</p>
+</section>
+
+<section id="delete">
+<h2>How long it is kept, and deleting it</h2>
+<ul>
+<li>Your data stays until you delete it. We don't delete accounts for being unused.</li>
+<li><b>Reset logs</b> in Settings removes your logs, but their History copies stay until you delete your data.</li>
+<li>To delete everything, or only your Time Log data, go to Settings → Account → Delete account. See <a data-page="delete-account.html" href="delete-account.html">how to delete your account</a>, also without the app.</li>
+<li>It is deleted from the app's database right away. Google can take up to 180 days to remove your sign-in from its backups.</li>
+<li>You can save a copy of your logs any time with Settings → Backup.</li>
+</ul>
+</section>
+
+<section>
+<h2>Contact</h2>
+<p>Questions, or a request about your data: <a href="mailto:support@narzangelo.com">support@narzangelo.com</a>. If something here changes, the date at the top changes too.</p>
+</section>
+</div>
+
+<div data-l="fil">
+<h1>Privacy sa Time Log</h1>
+<p class="soft">Time Log by Narz Angelo Alcaide · Updated December 26, 2026</p>
+<p>Pinapakita ng Time Log kung saan napupunta ang oras mo. Sa'yo ang logs mo: walang ads, walang trackers, walang analytics, at hindi binebenta ang data mo.</p>
+
+<section>
+<h2>Ano ang naka-save pag may account ka</h2>
+<ul>
+<li><b>Logs mo:</b> yung tile, start, end, label at kung ano ang kasabay. Pati tiles, goals, schedules at yung tumatakbo ngayon.</li>
+<li><b>Sign-in mo:</b> email address mo. Pag Google ang gamit mo, pati pangalan at link ng profile picture mo. Sa Google Firebase napupunta ang password mo at naka-scramble itong naka-save. Hindi namin ito mababasa.</li>
+<li><b>History:</b> pag may nabago sa isang day, may naiiwang kopya para pwede mong ibalik. Nandoon ang oras, klase ng device (gaya ng "Safari sa iPhone"), app version at random na ID ng device. Isang kopya per device every 10 minutes, hanggang doon lang.</li>
+</ul>
+<p>Lahat 'yan nasa sarili mong space sa Google Firebase, para naka-sync sa mga device mo. May kopya rin sa bawat device para gumana ang app offline. Hindi mababasa ng ibang user ang space mo. Si Narz ang nagpapatakbo ng database, at pwede niya itong buksan para gumana nang maayos ang app o pag humingi ka ng tulong.</p>
+</section>
+
+<section>
+<h2>Pag walang account</h2>
+<p>Nasa browser o app lang na 'yon ang logs mo at hindi pinapadala sa amin. Pag na-clear ang data o nawala ang device, wala na rin ang logs, kaya mag-backup ka.</p>
+</section>
+
+<section>
+<h2>Sharing</h2>
+<p>Naka-off ito hangga't wala kang ini-invite. Ikaw ang pipili kung ano ang makikita ng bawat tao: yung logs lang na minarkahan mong Shared, weekly totals, o buong log. Hindi kasama ang mga tile na tinago mo. Yung mga log lang na 'yon ang kinokopya ng app mo, kasama ang pangalan mo, sa space na kayong dalawa lang ang makakabasa. Pwede mong itigil kahit kailan, at made-delete ang mga kopya.</p>
+</section>
+
+<section>
+<h2>Phone at Mac apps</h2>
+<ul>
+<li><b>Widgets, reminders at live timer:</b> sa device mo lang ginagawa.</li>
+<li><b>Taps sa widget at shortcut:</b> pwedeng ma-save kahit sarado ang app. Dumadaan ito sa server namin sa Cloudflare, na nagsusulat nito sa logs mo at hindi ito iniipon. Para dito, may naka-save sa server na naka-scramble na key, account ID mo, random na device ID, at kung kailan ginawa at huling ginamit ang key. Made-delete ang key pag nag-sign out ka, o pag 180 days nang hindi nagagamit.</li>
+<li><b>Android app galing sa website namin:</b> tinatanong nito ang GitHub kung may bagong version. Walang pinapadala galing sa account mo.</li>
+</ul>
+</section>
+
+<section>
+<h2>Pag nag-connect ka ng watch o Claude</h2>
+<p>Optional ang dalawa at parehong Cloudflare server ang gamit. 10 minutes lang gumagana ang connect code. Pagkatapos, ang naka-save sa server ay naka-scramble na key, account ID mo, at kung kailan ginawa at huling ginamit ang key.</p>
+<ul>
+<li><b>Watch:</b> hanggang i-tap mo ang Disconnect watch, o pag 180 days nang hindi nagagamit.</li>
+<li><b>Claude:</b> pwede nitong basahin at dagdagan ang logs mo pag inutusan mo. Privacy policy na ng Anthropic ang sakop ng mga nabasa nito. Naka-connect ito hanggang i-delete mo ang data mo o mag-email ka sa amin para tanggalin.</li>
+</ul>
+</section>
+
+<section>
+<h2>Pareho ang sign-in sa Punla</h2>
+<p>Money tracker namin ang Punla. Isang account ang gumagana sa dalawang app, pero hiwalay ang data ng bawat isa. Tingnan ang <a href="https://punla.app/privacy">privacy page ng Punla</a>.</p>
+</section>
+
+<section>
+<h2>Sino ang may hawak ng servers</h2>
+<p>Nasa Google Firebase ang sign-in at data mo. Nasa Cloudflare ang server para sa taps, watch at Claude, at dito rin dumadaan ang Google sign-in. Nasa GitHub ang website na 'to. Pwede silang magtago ng technical logs, gaya ng IP address, ayon sa sarili nilang policy. Ilang linggo tinatago ng Firebase ang IP address ng mga nag-sign in.</p>
+</section>
+
+<section>
+<h2>Gaano katagal, at paano i-delete</h2>
+<ul>
+<li>Nandiyan ang data mo hanggang i-delete mo. Hindi namin dine-delete ang account kahit matagal nang hindi nagagamit.</li>
+<li>Tinatanggal ng <b>Reset logs</b> sa Settings ang logs mo, pero maiiwan ang mga kopya sa History hanggang i-delete mo ang data mo.</li>
+<li>Para i-delete ang lahat, o Time Log data lang: Settings → Account → Delete account. Tingnan kung <a data-page="delete-account.html" href="delete-account.html">paano i-delete ang account mo</a>, kahit wala ang app.</li>
+<li>Nade-delete agad ito sa database ng app. Pwedeng umabot ng 180 days bago matanggal ng Google ang sign-in mo sa backups nila.</li>
+<li>Pwede kang mag-save ng kopya ng logs mo kahit kailan sa Settings → Backup.</li>
+</ul>
+</section>
+
+<section>
+<h2>Contact</h2>
+<p>May tanong o request tungkol sa data mo? <a href="mailto:support@narzangelo.com">support@narzangelo.com</a>. Pag may binago rito, magbabago rin ang date sa taas.</p>
+</section>
+</div>
+</main>
+<script>
+const show = () => {
+  document.querySelectorAll("[data-pick]").forEach(b => b.setAttribute("aria-pressed", b.dataset.pick === document.documentElement.lang ? "true" : "false"));
+  document.querySelectorAll("a[data-page]").forEach(a => { a.href = a.dataset.page + "?lang=" + document.documentElement.lang; });
+};
+document.querySelectorAll("[data-pick]").forEach(b => b.addEventListener("click", () => { document.documentElement.lang = b.dataset.pick; show(); }));
+show();
+</script>
+</body>
+</html>
