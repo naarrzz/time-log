@@ -850,7 +850,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.16.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.16.1 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1769,7 +1769,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.16.0";
+  const APP_VERSION = "v0.16.1";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -2196,7 +2196,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     if (ms === null) { nPost({ toast: null }); return; }
     const chips = $("toast-chips"), timed = chips.querySelector("input[type=time]");
     // "Since when?": one action that wants a time back. Everything else is a plain button.
-    const actions = chips.hidden ? [] : timed ? [{ i: 1, t: tr("Goods"), kind: "time", value: toastTap }] : [...chips.children].map((b, i) => ({ i, t: tr(b.textContent), kind: b.dataset.time ? "time" : b.dataset.undo ? "undo" : "tap", value: b.dataset.time ? toastTap : null }));
+    const actions = chips.hidden ? [] : timed ? [{ i: 1, t: tr("Goods"), kind: "time", value: Number(timed.dataset.at) }] : [...chips.children].map((b, i) => ({ i, t: tr(b.textContent), kind: b.dataset.time ? "time" : b.dataset.undo ? "undo" : "tap", value: b.dataset.time ? toastTap : null }));
     nPost({ toast: { id: ++nToastId, text: tr($("toast-text").textContent), actions, ms: ms || null } });
   }
   // Ask for an exact start time. tap is the moment "now" meant when the tile was tapped.
@@ -2225,7 +2225,9 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       }
       (onPick || backdate)((tap - t) / MIN);
     });
+    input.dataset.at = shown;
     chips.append(input, ok, no);
+    toastFor(0);   // stays until answered
   }
   function showToast(text, mins, onPick, tap) {
     $("toast-text").textContent = text;
@@ -6374,9 +6376,11 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     startAt: a => { if (!current) return false; toastTap = Date.now(); askStartTime(null, toastTap, current.start); return nTime(a, a.at); },
     earlier: a => { if (!current || !(a.mins > 0)) return false; toastTap = Date.now(); backdate(+a.mins); return true; },
     toast: a => {
-      if (a.id !== nToastId || !$("toast").classList.contains("show")) return false;
+      const timed = () => $("toast-chips").querySelector("input[type=time]");
+      if (!$("toast").classList.contains("show") || (a.id !== nToastId && !(a.at && timed()))) return false;
+      if (a.at && timed()) return nTime(a, a.at, true);   // the picker is open already
       const b = $("toast-chips").children[a.i]; if (!b) return false;
-      if (a.at) { b.click(); return nTime(a, a.at); }
+      if (a.at) { b.click(); return nTime(a, a.at, true); }
       b.click(); return true;
     },
     toastHide: () => { hideToast(); return true; },
@@ -6468,14 +6472,14 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     if (!sheetRange()) { editing = was; return { ok: true, closed: true }; }
     try { return fn(); } finally { editing = null; kasOpen = null; $("sheet-wrap").classList.remove("show"); }
   }
-  // Answers the toast that asks for a time (Since when?).
-  function nTime(a, at) {
+  // Answers the toast that asks for a time (Since when?). keep: after an error or a question it stays, to be answered again.
+  function nTime(a, at, keep) {
     const f = $("toast-chips").querySelector("input[type=time]"), before = $("toast-text").textContent; if (!f) return false;
-    if (at < Date.now() - 12 * HOUR || at > Date.now() + MIN) { hideToast(); return no("Time traveler ka? Mamaya pa 'yan. Pili ulit."); }
+    if (at < Date.now() - 12 * HOUR || at > Date.now() + MIN) { if (!keep) hideToast(); return no("Time traveler ka? Mamaya pa 'yan. Pili ulit."); }
     f.value = toHM(at);
     const r = nRun(a, null, null, () => $("toast-chips").children[1].click());
-    if (r.ok && $("toast-chips").querySelector("input[type=time]") && $("toast-text").textContent !== before) { const text = $("toast-text").textContent; hideToast(); return no(text); }
-    if (!r.ok) hideToast();
+    if (r.ok && $("toast-chips").querySelector("input[type=time]") && $("toast-text").textContent !== before) { const text = $("toast-text").textContent; if (keep) $("toast-text").textContent = before; else hideToast(); return no(text); }
+    if (!r.ok && !keep) hideToast();
     return r;
   }
   window.timeLogDo = (op, args) => {
