@@ -715,7 +715,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.9.2 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.9.3 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1448,7 +1448,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.9.2";
+  const APP_VERSION = "v0.9.3";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -1482,6 +1482,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // "Safari / iPhone" reads as "Safari sa iPhone" (English swaps it to "Safari on iPhone").
   const showDevice = name => name ? name.replace(" / ", " sa ") : "Ibang device";
   function saveCurrent() {
+    if (sentTap) sentDone();   // what happens from here on is newer than any tap the server has
     if (mode !== "db") { localSave(); return Promise.resolve(); }
     const body = current ? { active: true, cat: current.cat, start: current.start, kas: current.kas || [], sub: current.sub || null } : { active: false };
     return db.doc(root + "/state/current").set(body).catch(onWriteError);
@@ -3751,10 +3752,12 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   let nativeLast = "", nativePending = null, nativeQueue = [];
   // One start or stop made without opening the app. It keeps the time of the tap, so the log starts then,
   // not when the app got its connection back. Taps from before the last log started are dropped.
-  function applyQueued(q) {
+  // startedAt: when the log that was running before this batch of taps began.
+  function applyQueued(q, startedAt) {
     const at = Math.min(Date.now(), Number(q.at) || Date.now());
     if (q.kind === "stop") { if (current && current.start < at) stopNow(); return; }
     if (q.kind !== "start" || !CAT[q.tile] || CAT[q.tile].hidden) return;
+    if (startedAt > at) return;
     if (!(current && current.cat === q.tile)) {
       switchTo(q.tile);
       const late = Date.now() - at;
@@ -3768,6 +3771,45 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     });
     saveCurrent(); render();
   }
+  // Taps the iPhone app already saved on the server by itself (see phoneToken). The page can open before the server's
+  // copy gets here, or with no internet at all, so until then the newest of those taps shows as what's running.
+  // Nothing is written for it. The app hands them over again each time until the page says they're in.
+  let sentTap = null, sentAts = [];
+  const withSent = c => {
+    const q = sentTap;
+    if (!q || !CAT[q.tile] || (c && (c.start >= Math.floor(q.at) || c.cat === q.tile))) return c;
+    return { cat: q.tile, start: Math.floor(q.at), kas: (q.kasabay || []).filter(k => CAT[k] && k !== q.tile).map(k => ({ cat: k, start: Math.floor(q.at) })), sub: q.sub && subsOf(CAT[q.tile]).includes(q.sub) ? q.sub : undefined };
+  };
+  function sentDone() {
+    if (sentAts.length) nativeBridge.postMessage(JSON.stringify({ queueDone: sentAts }));
+    sentTap = null; sentAts = [];
+  }
+  function showSent(list) {
+    sentAts = list.map(q => q.at);
+    if (mode !== "db") return sentDone();
+    const t = sentTap = list.reduce((a, b) => b.at > a.at ? b : a);
+    current = withSent(current); render();
+    db.doc(root + "/state/current").get({ source: "server" }).then(snap => {
+      if (sentTap !== t) return;   // something newer happened meanwhile
+      current = parseCurrent(snap.exists ? snap.data() : null);
+      sentDone(); render();
+    }).catch(() => {});   // no internet: it stays on screen, and the app asks again next time
+  }
+  // The iPhone app saves shortcut and widget taps by itself with a token that can only do that. It asks for one when it
+  // has none, and signing out takes it away.
+  let tokenAsked = false, tokenBusy = false;
+  const canSendTaps = !!window.timeLogSendsTaps && !!appleBridge;
+  async function phoneToken() {
+    if (!canSendTaps || !tokenAsked || tokenBusy || mode !== "db") return;
+    tokenBusy = true;
+    const forRoot = root;
+    try {
+      const res = await watchCall("/phone/token", { device: DEVICE.id });
+      if (res && res.token && root === forRoot && auth.currentUser) { tokenAsked = false; nativeBridge.postMessage(JSON.stringify({ phoneToken: res.token })); }
+    } catch (e) {}   // no internet: the app asks again the next time it opens
+    tokenBusy = false;
+  }
+  function dropPhoneToken() { tokenAsked = true; if (canSendTaps) nativeBridge.postMessage(JSON.stringify({ phoneToken: "" })); }
   function nativePost(state) {
     const text = JSON.stringify(state);
     if (text !== nativeLast) { nativeLast = text; nativeBridge.postMessage(text); }
@@ -3782,19 +3824,21 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       else if (action === "tile" && CAT[id] && !CAT[id].hidden && !(current && current.cat === id)) switchTo(id);
     }
     if (nativeQueue.length) {   // starts and stops done from a widget or Shortcuts while the app was closed
-      const list = nativeQueue;
+      const sent = nativeQueue.filter(q => q.sent), list = nativeQueue.filter(q => !q.sent);
       nativeQueue = [];
+      if (sent.length) showSent(sent);
       // The app keeps each tap until the page says it's in, so a tap is never lost if the page didn't load
       // (offline) or the app was closed first. A tap can come twice, so the ones already done are remembered.
       let done = [];
       try { done = JSON.parse(localStorage.getItem("timelog-queue-done") || "[]"); } catch (e) {}
+      const startedAt = current ? current.start : 0;
       list.slice().sort((a, b) => (Number(a.at) || 0) - (Number(b.at) || 0)).forEach(q => {
         if (done.includes(q.at)) return;
-        applyQueued(q);
+        applyQueued(q, startedAt);
         done.push(q.at);
       });
       try { localStorage.setItem("timelog-queue-done", JSON.stringify(done.slice(-100))); } catch (e) {}
-      nativeBridge.postMessage(JSON.stringify({ queueDone: list.map(q => q.at) }));
+      if (list.length) nativeBridge.postMessage(JSON.stringify({ queueDone: list.map(q => q.at) }));
     }
     const today = keyOf(Date.now()), c = current && CAT[current.cat];
     nativePost({
@@ -3833,6 +3877,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   if (nativeBridge) window.timeLogAction = (action, id) => {
     if (action === "tab") { if (tabs[id]) $("tab-" + id).click(); return; }
     if (action === "refresh") { nativeLast = ""; nativeUiLast = ""; }
+    else if (action === "needToken") { tokenAsked = true; phoneToken(); return; }
     else if (action === "queue") nativeQueue = nativeQueue.concat(Array.isArray(id) ? id : []);
     else nativePending = { action, id };
     render();
@@ -4129,7 +4174,9 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 
   // ---------- shortcuts guide: iPhone app only, since the Start tile action and the widget come with the app ----------
   const L = (fil, en) => ({ fil, en });
-  const SC_LATER = L("Papasok ito sa logs mo pagbukas ng Time Log, sa oras na nag-tap ka.", "It lands in your logs the next time you open Time Log, at the time you tapped.");
+  const SC_LATER = canSendTaps
+    ? L("Pumapasok agad ito sa logs mo kahit sarado ang Time Log. Kung walang internet, papasok ito pagbukas mo ng app, sa oras na nag-tap ka.", "It goes into your logs right away, even with Time Log closed. With no internet, it lands when you open the app, at the time you tapped.")
+    : L("Papasok ito sa logs mo pagbukas ng Time Log, sa oras na nag-tap ka.", "It lands in your logs the next time you open Time Log, at the time you tapped.");
   const SC_ADD = L("Buksan ang <b>Shortcuts</b> app at i-tap ang <b>+</b>. Kung may <b>Edit</b> sa taas, i-tap muna.", "Open the <b>Shortcuts</b> app and tap <b>+</b>. If you see <b>Edit</b> at the top, tap it first.");
   const SC_FIND = L("Sa search bar, i-type ang <b>start tile</b>, tapos i-tap ang <b>Start tile</b>.", "In the search bar, type <b>start tile</b>, then tap <b>Start tile</b>.");
   const GUIDES = [
@@ -4534,7 +4581,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     $("acct-who").textContent = "Naka-login bilang " + user.email + ".";
     $("watch-card").hidden = false;
     const live = { includeMetadataChanges: true };
-    shareStart(user);
+    shareStart(user); phoneToken();
     const since = keyOf(Date.now() - 13 * DAY);
     loadedSince = since;
     // The oldest day with logs decides when weeks start on Sunday. Only the last 2 weeks are kept in memory.
@@ -4559,6 +4606,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     }, onListenError);
     db.doc(root + "/state/current").onSnapshot(live, snap => {
       current = parseCurrent(snap.exists ? snap.data() : null);
+      if (sentTap) { if (!snap.metadata.fromCache) sentDone(); else if (!snap.metadata.hasPendingWrites) current = withSent(current); }
       syncMeta.current = snap.metadata; showSync();
       render();
     }, onListenError);
@@ -4714,7 +4762,10 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     if (mode !== "db") { location.reload(); return; }
     const pending = Object.values(syncMeta).some(m => m.hasPendingWrites);
     if (pending && !confirm("May logs pang hindi naka-sync. Mag-sign out pa rin?")) return;
-    auth.signOut().then(() => location.reload());
+    // The iPhone app forgets its token right away. The server is told too, but signing out doesn't wait long for it.
+    dropPhoneToken();
+    const told = canSendTaps ? Promise.race([watchCall("/phone/revoke", { device: DEVICE.id }).catch(() => {}), new Promise(r => setTimeout(r, 2000))]) : Promise.resolve();
+    told.then(() => auth.signOut()).then(() => location.reload());
   });
 
   // ---------- backup ----------
@@ -5068,10 +5119,10 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // ---------- watch (Amazfit LifeOS app, paired through watch.narzangelo.com; one pairing covers Time Log and Pera) ----------
   const WATCH_API = "https://watch.narzangelo.com";
   let watchTimer = null;
-  async function watchCall(path) {
+  async function watchCall(path, body) {
     const u = auth && auth.currentUser; if (!u) throw new Error("not signed in");
     const tok = await u.getIdToken();
-    const r = await fetch(WATCH_API + path, { method: "POST", headers: { Authorization: "Bearer " + tok } });
+    const r = await fetch(WATCH_API + path, { method: "POST", headers: Object.assign({ Authorization: "Bearer " + tok }, body ? { "Content-Type": "application/json" } : {}), body: body && JSON.stringify(body) });
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }
@@ -5114,7 +5165,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     auth.getRedirectResult().catch(err => { const m = LOGIN_ERRORS[err.code]; if (m !== "") showLogin(m || "Hindi maka-login sa Google. Subukan ulit."); });
     auth.onAuthStateChanged(user => {
       if (user) { if (mode !== "db") startDb(user); }
-      else if (mode !== "local") showLogin();
+      else { dropPhoneToken(); if (mode !== "local") showLogin(); }
     });
   }
 })();
