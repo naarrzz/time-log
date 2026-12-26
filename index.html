@@ -850,7 +850,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.15.1 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.16.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1376,6 +1376,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   // The app is written in Taglish. English swaps the words as they reach the screen: whole lines from EN, and lines
   // with a name or a number inside from EN_RE. Tile names and labels are yours, so they never change.
   const EN = {
+    "Tapusin ang Kasabay": "End multitask", "I-log ng mas maaga": "Log it earlier", "Burahin": "Delete", "Ibalik": "Put back", "Simulan": "Start", "Simulan ulit": "Start again", "I-edit": "Edit",
     // shortcuts guide (its sheet picks its own language, see GUIDES)
     "Mag-start ng tile kahit di mo binubuksan ang Time Log.": "Start a tile without opening Time Log.",
     "Pinakamabilis: isang tap sa Home Screen": "Fastest: one tap on the Home Screen",
@@ -1643,7 +1644,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     return out === undefined ? text : text.replace(t, out);
   }
   // Pop ups the browser draws itself go through here too.
-  const confirm = msg => window.confirm(tr(msg));
+  let ask = null;   // set while an app runs a save (see native screens): the app asks the question instead
+  const confirm = msg => ask ? ask(tr(msg)) : window.confirm(tr(msg));
   const LANG_ATTRS = ["placeholder", "aria-label", "title"];
   const origText = new WeakMap(), origAttr = new WeakMap();
   function trNode(n) {
@@ -1767,7 +1769,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.15.1";
+  const APP_VERSION = "v0.16.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -2184,7 +2186,19 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- toast ----------
-  const hideToast = () => { clearTimeout(toastTimer); $("toast").classList.remove("show"); };
+  const hideToast = () => { clearTimeout(toastTimer); $("toast").classList.remove("show"); nToast(null); };
+  // How long a toast stays. An app that draws the screens draws the toast too, from this.
+  function toastFor(ms) { clearTimeout(toastTimer); toastTimer = ms ? setTimeout(hideToast, ms) : null; nToast(ms); }
+  let nToastId = 0;
+  const nPost = o => { if (nativeBridge && window.timeLogNativeScreens) nativeBridge.postMessage(JSON.stringify(o)); };
+  function nToast(ms) {
+    if (!window.timeLogNativeScreens) return;
+    if (ms === null) { nPost({ toast: null }); return; }
+    const chips = $("toast-chips"), timed = chips.querySelector("input[type=time]");
+    // "Since when?": one action that wants a time back. Everything else is a plain button.
+    const actions = chips.hidden ? [] : timed ? [{ i: 1, t: tr("Goods"), kind: "time", value: toastTap }] : [...chips.children].map((b, i) => ({ i, t: tr(b.textContent), kind: b.dataset.time ? "time" : b.dataset.undo ? "undo" : "tap", value: b.dataset.time ? toastTap : null }));
+    nPost({ toast: { id: ++nToastId, text: tr($("toast-text").textContent), actions, ms: ms || null } });
+  }
   // Ask for an exact start time. tap is the moment "now" meant when the tile was tapped.
   function askStartTime(onPick, tap, shown) {
     clearTimeout(toastTimer);   // stay open while they pick
@@ -2229,13 +2243,12 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       add("Nope, ngayon lang", hideToast);
       mins.forEach(m => add(m === 60 ? "1 hour na" : m + " mins na", () => (onPick || backdate)(m)));
       add("Pili akong time", () => askStartTime(onPick, tap || toastTap, tap || toastTap));
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(hideToast, 8000);
+      chips.lastChild.dataset.time = "1";
+      toastFor(8000);
     });
     chips.hidden = !mins.length;
     $("toast").classList.add("show");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, mins.length ? 4000 : 2500);
+    toastFor(mins.length ? 4000 : 2500);
   }
 
   // Copies of the logs on the days from start to end, and the running log, to put back if an edit went wrong.
@@ -2260,8 +2273,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     b.className = "btn"; b.textContent = "Undo"; b.dataset.undo = "1";
     b.addEventListener("click", () => { hideToast(); undo(); render(); });
     chips.appendChild(b); chips.hidden = false;
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(hideToast, 6000);
+    toastFor(6000);
   }
 
   // ---------- derived ----------
@@ -2380,14 +2392,17 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   const lumOf = rgb => { const [r, g, b] = rgb.map(x => { const v = x / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
   // A bar or a mark in an activity's color. On a dark card, a dark color is lightened until it shows (3:1).
   const lifted = {};
-  function paint(el, hex) {
+  function liftOf(hex) {
     if (!lifted[hex]) {
       const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i.exec(hex || "");
       let c = m && m.slice(1).map(x => parseInt(x, 16));
       while (c && lumOf(c) < .144) c = c.map(x => x + (255 - x) * .04);
       lifted[hex] = c ? "rgb(" + c.map(Math.round).join(",") + ")" : hex;
     }
-    el.classList.add("cx"); el.style.setProperty("--c", hex); el.style.setProperty("--d", lifted[hex]);
+    return lifted[hex];
+  }
+  function paint(el, hex) {
+    el.classList.add("cx"); el.style.setProperty("--c", hex); el.style.setProperty("--d", liftOf(hex));
     return el;
   }
   // A tile's fill and text. Light colors get black text. The rest get white, darkened just enough to stay readable.
@@ -2656,7 +2671,10 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     renderSettings();
     drawWho();
     nativeSync();
+    // One save draws a few times in a row, so an app hears about it once.
+    if (window.timeLogNativeScreens && !nTimer) nTimer = setTimeout(() => { nTimer = 0; nPost({ changed: ++nChanged }); }, 40);
   }
+  let nChanged = 0, nTimer = 0;
   // The line under the page's name: today's date, or on Gaps what the badge counts.
   function drawSub() {
     const gapsTab = !$("view-gaps").hidden, n = pendingGapDays().reduce((a, d) => a + d.n, 0);
@@ -4436,20 +4454,23 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     const th = document.documentElement.dataset.theme;
     const scheme = !th ? "auto" : th === "light" ? "light" : "dark";
     const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();   // for the status bar area
-    const text = JSON.stringify({ ui: { tab, show: !covered, badge, scheme, bg } });
+    const ui = { tab, show: !covered, badge, scheme, bg };
+    if (window.timeLogNativeScreens) ui.web = nWeb();
+    const text = JSON.stringify({ ui });
     if (text !== nativeUiLast) { nativeUiLast = text; nativeBridge.postMessage(text); }
   }
   if (nativeBridge) {
     document.documentElement.classList.add("native");
     if (appleBridge) document.documentElement.classList.add("native-tabs");   // Android keeps the web tab bar
     const queueNativeUi = () => {
-      if (!nativeUiQueued) { nativeUiQueued = true; requestAnimationFrame(nativeUi); }
+      // Behind an app's own screens the page may not get frames, so it doesn't wait for one there.
+      if (!nativeUiQueued) { nativeUiQueued = true; if (window.timeLogNativeScreens) setTimeout(nativeUi, 0); else requestAnimationFrame(nativeUi); }
     };
     const observer = new MutationObserver(queueNativeUi);
     // Only the controls that affect the native tab bar need watching. The full page contains
     // frequently rebuilt log lists, so observing document.body needlessly tracks every row.
     observer.observe($("tabs"), { attributes: true, attributeFilter: ["hidden"] });
-    observer.observe($("quiz"), { attributes: true, attributeFilter: ["hidden"] });
+    ["quiz", "app", "login"].forEach(id => observer.observe($(id), { attributes: true, attributeFilter: ["hidden"] }));
     ["now", "gaps", "week", "settings"].forEach(id => {
       observer.observe($("tab-" + id), { attributes: true, attributeFilter: ["class", "hidden"] });
     });
@@ -5517,7 +5538,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   });
 
   // ---------- backup ----------
-  async function exportData() {
+  async function backupText() {
     const all = {};
     if (mode === "db") {
       const snap = await db.collection(root + "/days").get();   // every day, not just the recent ones on screen
@@ -5526,7 +5547,10 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       Object.keys(days).forEach(k => { all[k] = { sessions: days[k], kasabay: kasDays[k] || [] }; });
     }
     const text = JSON.stringify({ exportedAt: new Date().toISOString(), device: DEVICE.name, app: APP_VERSION, categories: CATS, goals, schedules, current, days: all }, null, 2);
-    const name = "time-log-backup-" + keyOf(Date.now()) + ".json";
+    return { name: "time-log-backup-" + keyOf(Date.now()) + ".json", text };
+  }
+  async function exportData() {
+    const { name, text } = await backupText();
     const file = new File([text], name, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file] }); return; }
@@ -6120,6 +6144,346 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     clearInterval(watchTimer); $("watch-code").hidden = true;
     showToast("Goods, na-disconnect na ang relo.", []);
   });
+
+  // ---------- native screens ----------
+  // The iPhone and Android apps can draw Ngayon, Gaps, Stats, Settings and the edit sheets themselves. This page stays the engine:
+  // timeLogModel(view, args) says what's on a screen as JSON, timeLogDo(op, args) does what a tap there does, and every rule, save
+  // and translation is the page's own. An app that wants this sets window.timeLogNativeScreens before the page loads; it then also
+  // gets {changed}, {toast} and ui.web, the page screen that has to show (login, setup, a sheet the app doesn't draw).
+  // Raise the number when something an app relies on changes meaning. Adding a field doesn't need it.
+  window.timeLogNativeApi = 1;
+  const T = s => tr(s);
+  const hex = v => { const m = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(v || ""); return m ? "#" + m.slice(1).map(x => (+x).toString(16).padStart(2, "0")).join("").toUpperCase() : v; };
+  function nCat(id, cm) {
+    const c = (cm || CAT)[id] || { id, name: id, c: "#999999" }, k = tileColors(c.c);
+    return { id, name: c.name, c: hex(c.c), mark: hex(liftOf(c.c)), tile: hex(k.tile), on: k.on, hidden: !!c.hidden };
+  }
+  const dayStart = key => midnight(new Date(key.replace(/-/g, "/")).getTime());
+  const nSpan = (a, b, live) => T(fmtTime(a) + " – " + (live ? "ngayon" : fmtTime(b)));
+  // A day's timeline, with the empty stretches in between. texts: say what each one is, for a chart you can touch.
+  function nSegs(key, list, texts, cm) {
+    const d0 = dayStart(key), end = Math.min(d0 + DAY, Date.now()), pre = dayLabel(key).split(",")[0] + ", ", out = [];
+    const add = (cat, s, e) => {
+      const o = { s: (s - d0) / DAY, e: (e - d0) / DAY, cat: cat ? nCat(cat, cm) : null };
+      if (texts) Object.assign(o, { title: cat ? o.cat.name : T("Walang log"), dur: fmtDur(e - s), when: pre + fmtTime(s) + " – " + fmtTime(e) });
+      out.push(o);
+    };
+    let at = d0;
+    list.forEach(x => { if (x.start - at >= MIN && texts) add(null, at, x.start); add(x.cat, Math.max(x.start, at), x.end); at = Math.max(at, x.end); });
+    if (texts && end - at >= MIN) add(null, at, end);
+    return out;
+  }
+  const nHours = list => { const ms = list.reduce((a, x) => a + (x.end - x.start), 0); return ms >= HOUR ? Math.round(ms / HOUR) + "h" : fmtHrs(ms); };
+  const nShares = (t, cm) => { const l = Object.entries(t).sort((a, b) => b[1] - a[1]), all = l.reduce((a, x) => a + x[1], 0) || 1; return l.map(([id, ms]) => ({ cat: nCat(id, cm), dur: fmtDur(ms), pct: Math.round(ms / all * 100) + "%", part: ms / l[0][1] })); };
+  // What the page itself has open that an app has to show, or null.
+  function nWeb() {
+    if (!$("login").hidden) return "login";
+    if (mode === "loading" || $("app").hidden) return null;   // still starting: there's no model yet either, so the app waits
+    if (!$("quiz").hidden) return "quiz";
+    const top = topPopup();
+    return top ? top.id : null;
+  }
+  // Rows the page has already drawn (Specifically, Kasabay), read back as text.
+  function nBlocks(el) {
+    const out = [], text = n => T(n ? n.textContent : "");
+    const row = r => { const d = r.querySelector(".dot"), n = r.querySelector(".n"), s = r.querySelector(".s"), c = d ? d.style.getPropertyValue("--c") : ""; return { title: text(n), sub: s ? text(s) : null, value: text(r.querySelector(".v")), c: hex(c), mark: hex(c ? liftOf(c) : c) }; };
+    [...el.children].forEach(x => {
+      if (x.matches(".sub-h")) out.push({ title: text(x), rows: [] });
+      else if (x.matches(".empty")) out.push({ title: null, text: text(x), rows: [] });
+      else if (x.matches(".rows")) { const rows = [...x.querySelectorAll(".row")].map(row), last = out[out.length - 1]; if (last && last.title && !last.rows.length) last.rows = rows; else out.push({ title: null, rows }); }
+    });
+    return out;
+  }
+
+  const MODELS = {
+    app: () => {
+      const th = document.documentElement.dataset.theme || "auto", s = $("sync");
+      return { api: window.timeLogNativeApi, lang, theme: th, tab: openTab(), badge: pendingGapDays().reduce((a, d) => a + d.n, 0), signedIn: mode === "db", web: nWeb(),
+        sync: s.hidden ? null : { text: T(s.textContent), warn: s.classList.contains("warn"), fix: s.querySelector(".sync-fix") ? T(s.querySelector(".sync-fix").textContent) : null },
+        tabs: Object.keys(tabs).map(k => ({ id: k, t: T($("tab-" + k).querySelector(".tl").textContent) })) };
+    },
+    now: a => {
+      const now = Date.now(), today = keyOf(now), key = a.day && a.day < today ? a.day : today, isToday = key === today;
+      viewDay = isToday ? null : key;
+      const ready = dayReady(key), list = sessionsFor(key, isToday), mine = totals(sessionsFor(today, true));
+      let live = null;
+      if (current && CAT[current.cat]) {
+        const trip = tripStart(), running = activeKas(), others = shownCats().map(x => x.id).filter(id => id !== current.cat), on = id => running.some(k => k.cat === id);
+        live = { cat: nCat(current.cat), label: T("Busy since " + fmtTime(trip)), start: trip, logStart: current.start, subDur: trip < current.start ? fmtDur(now - current.start) : null, sub: current.sub || null, subs: subsOf(CAT[current.cat]),
+          kas: running.map(k => ({ cat: nCat(k.cat), start: k.start, dur: fmtDur(kasEnd(k, now) - k.start) })), kasQuick: others.filter(id => KAS_QUICK.includes(id) || on(id)).map(id => nCat(id)), kasAll: others.map(id => nCat(id)),
+          kasHint: T("Ano pa ang ginagawa mo nang sabay? Hindi ito dagdag sa oras mo, pero makikita kung nahati ang atensyon mo.") };
+      }
+      const chain = Math.max(liveChainStart(), midnight(now));
+      const rows = current && isToday ? list.filter(x => x.live || x.start < chain).map(x => x.live ? Object.assign({}, x, { start: chain }) : x) : list;
+      const one = (x, part) => {
+        const kas = kasSummary(key, x), c = CAT[x.cat];
+        return { id: x.id, live: !!x.live, cat: nCat(x.cat), title: part ? x.sub || nCat(x.cat).name : nCat(x.cat).name, sub: !part && x.sub ? x.sub : null, when: nSpan(x.start, x.end, x.live), dur: fmtDur(x.end - x.start),
+          kas: kas ? T("x · Kasabay: " + kas).replace(/^x · /, "") : null, shared: !x.live && !!sharedLogs[x.id], trip: part ? "part" : null, again: !x.live && !!c && !c.hidden };
+      };
+      const logs = [];
+      groupTrips(rows).reverse().forEach(g => {
+        if (g.length > 1 && g.some(x => x.sub)) {
+          const last = g[g.length - 1];
+          logs.push({ id: null, live: !!last.live, cat: nCat(g[0].cat), title: nCat(g[0].cat).name, sub: null, when: nSpan(g[0].start, last.end, last.live), dur: fmtDur(g.reduce((s, x) => s + (x.end - x.start), 0)), kas: null, shared: false, trip: "head", again: false });
+          g.forEach(x => logs.push(one(x, true)));
+        } else g.slice().reverse().forEach(x => logs.push(one(x, false)));
+      });
+      noteFirstDay();
+      return { date: dayLabel(today), live, idle: { label: T("Wala kang ganap?"), title: T("Tap ka lang sa baba") },
+        tiles: shownCats().map(c => Object.assign(nCat(c.id), { dur: mine[c.id] >= MIN ? fmtDur(mine[c.id]) : "", run: !!current && current.cat === c.id })),
+        day: { key, title: T(dayName(key)), today: isToday, ready, min: firstDay || today, max: today, segs: nSegs(key, list), now: isToday ? (now - midnight(now)) / DAY : null, logs,
+          empty: T(!ready ? "Sandali, kinukuha pa…" : isToday ? "Empty pa. Tap ka ng tile sa taas." : "Walang naka-log dito."),
+          totals: isToday ? [] : nShares(totals(list)), partner: mode !== "db" || !shareMe ? [] : partnerLogs(key).map(t => {
+            const own = CAT[t.cat] && !CAT[t.cat].hidden ? t.cat : (shownCats().find(c => c.name.toLowerCase() === String(t.name || "").toLowerCase()) || {}).id;
+            return { cat: { name: t.name || t.cat, c: hex(t.color || "#999999"), mark: hex(liftOf(t.color || "#999999")) }, title: (t.name || t.cat) + (t.sub ? " · " + t.sub : ""), when: nSpan(t.start, t.end), who: T("Kasama si " + (t.byName || "sila")),
+              mine: (days[key] || []).reduce((s, v) => s + overlapMs(v, t), 0) >= (t.end - t.start) * .8, start: t.start, end: t.end, addCat: own || null };
+          }) },
+        t: { title: T("Ngayon"), axis: AXIS, ask: T("So, anong ganap?"), editTiles: T("Edit tiles"), edit: T("Edit"), stop: T("Stop na"), kasabay: T("+ Kasabay"), kasabayOn: T("Kasabay"), kasEnd: T("Tapusin ang Kasabay"), specifically: T("+ Specifically"), specificallyOn: "Specifically", addTile: T("Add tile"),
+          more: T("Iba pa"), less: T("Less"), total: T("Total"), today: T("Today"), addLog: T("Magdagdag ng log"), prevDay: T("Nakaraang araw"), nextDay: T("Susunod na araw"), pickDay: T("Pumili ng araw"), start: T("Simulan"), earlier: T("I-log ng mas maaga"),
+          again: T("Simulan ulit"), editLog: T("I-edit"), del: T("Burahin"), stopMenu: "Stop", sharedYou: T("Shared sa'yo"), addTheirs: T("Idagdag"), haveIt: T("Nasa log mo na"), shared: "Shared", since: T("Since when?"), subNew: T("Ano 'yan?"), add: T("Add"), nvm: T("Nvm"), ok: T("Goods") } };
+    },
+    gaps: a => {
+      const today = keyOf(Date.now());
+      if (a.open) { gapsJump(); gapRun = { key: null, total: 0 }; } else if ("day" in a) gapDay = a.day && a.day < today ? a.day : null;
+      renderGaps();
+      const key = gapDay && gapDay < today ? gapDay : today, ready = dayReady(key), list = ready ? gapsFor(key) : [], pending = pendingGapDays(), n = pending.reduce((s, d) => s + d.n, 0), g = list[0];
+      const next = ready && !g ? pending.find(d => d.key !== key) : null, logs = sessionsFor(key, true);
+      const prev = g && logs.filter(x => x.end <= g.start + MIN).pop(), after = g && logs.find(x => x.start >= g.end - MIN), usual = g ? usualFor(key, g, [prev, after].filter(Boolean).map(x => x.cat)) : [];
+      noteFirstDay();
+      return { line: T((n ? n + (n === 1 ? " gap" : " gaps") : "Walang gaps") + " sa last 7 days"), badge: n, day: { key, title: T(dayName(key)), today: key === today, min: firstDay || today, max: today },
+        days: [0, 1, 2, 3, 4, 5, 6].map(i => { const k = shiftDay(today, -i), d = pending.find(x => x.key === k); return { key: k, title: T(dayName(k)), n: d ? d.n : 0, done: !d && !!(days[k] || []).length, on: k === key }; }),
+        step: g ? gapRun.total - list.length + 1 : 0, total: g ? gapRun.total : 0, count: g ? gapRun.total - list.length + 1 + " of " + gapRun.total : "", left: g ? T("· " + fmtDur(list.reduce((s, x) => s + (x.end - x.start), 0)) + " ang di pa naka-log") : "",
+        gap: g ? { start: g.start, end: g.end, when: fmtTime(g.start) + " – " + fmtTime(g.end), dur: fmtDur(g.end - g.start), ask: T(fmtDur(g.end - g.start) + " na walang log. Anong ganap dito?") } : null,
+        before: prev ? { cat: nCat(prev.cat), text: T("hanggang " + fmtTime(prev.end)) } : null, after: after ? { cat: nCat(after.cat), text: T("mula " + fmtTime(after.start)) } : null,
+        usual: usual.map(c => nCat(c.id)), rest: g ? shownCats().filter(c => !usual.includes(c)).map(c => nCat(c.id)) : [],
+        done: g ? null : { title: T(ready ? "Walang gaps" : "Sandali"), text: T($("gap-done-text").textContent), next: next ? { key: next.key, title: T("Next: " + dayName(next.key)) } : null },
+        t: { title: "Gaps", usual: T("Usually ito ginagawa mo"), rest: T("Iba pa"), skip: T("Skip"), split: T("Hatiin ang oras"), other: T("Ibang araw…"), prevDay: T("Nakaraang araw"), nextDay: T("Susunod na araw"), pickDay: T("Pumili ng araw") } };
+    },
+    week: a => {
+      if (a.mode === "week" || a.mode === "month") statMode = a.mode;
+      if (Number.isInteger(a.off) && a.off >= 0) { if (statMode === "month") monthOff = a.off; else weekOff = a.off; }
+      if ("who" in a && (a.who || null) !== whoView) { whoView = a.who || null; svOff = 0; svDay = null; }
+      if (whoView && Number.isInteger(a.off) && a.off >= 0) svOff = a.off;
+      renderWeek(); drawWho();
+      const today = keyOf(Date.now()), who = [...$("who-seg").children], people = $("who-wrap").hidden ? [] : [null].concat(Object.values(shares).filter(s => !isOwner(s) && (s.view === "summary" || s.view === "full")).map(s => s.id));
+      const base = { mode: statMode, off: whoView ? svOff : statMode === "month" ? monthOff : weekOff, who: people.map((id, i) => ({ id, name: T(who[i] ? who[i].textContent : ""), on: id === whoView })), whoOn: whoView,
+        t: { title: "Stats", axis: AXIS, week: "Week", month: "Month", hint: T("I-tap o i-hold ang kulay para makita kung ano."), shares: T("Saan napunta oras mo?"), kasabay: T("Kasabay"), prev: T(statMode === "month" ? "Nakaraang buwan" : "Nakaraang linggo"), next: T(statMode === "month" ? "Susunod na buwan" : "Susunod na linggo"), empty: T("Wala pa. Chill ka pa siguro.") } };
+      const s = whoView && shares[whoView];
+      if (s) {
+        const cm = s.cats || {}, full = s.view === "full", wk = shiftDay(sundayOf(today), -7 * svOff), keys = [0, 1, 2, 3, 4, 5, 6].map(i => shiftDay(wk, i)), all = {};
+        const of = k => ((svData[k] || {}).s || []).slice().sort((x, y) => x.start - y.start);
+        if (full) keys.forEach(k => of(k).forEach(x => { all[x.cat] = (all[x.cat] || 0) + (x.end - x.start); })); else Object.entries(svData.mins || {}).forEach(([c, m]) => { all[c] = m * MIN; });
+        base.t.shares = T($("sv-totals-title").textContent);
+        return Object.assign(base, { mode: "week", title: $("sv-title").textContent, canPrev: !$("sv-prev").disabled, canNext: !$("sv-next").disabled, insight: null, month: null, note: T($("sv-note").textContent),
+          days: !full ? [] : keys.map(k => { const l = of(k); return { key: k, title: dayLabel(k).split(",")[0], label: dayLabel(k), future: k > today, hours: k > today ? "" : nHours(l), segs: k > today ? [] : nSegs(k, l, true, cm),
+            logs: l.slice().reverse().map(x => ({ cat: nCat(x.cat, cm), title: nCat(x.cat, cm).name, sub: x.sub || null, when: nSpan(x.start, x.end), dur: fmtDur(x.end - x.start) })), empty: T("Walang naka-log dito.") }; }),
+          shares: nShares(all, cm), subs: [], kasabay: [] });
+      }
+      const goalRows = [...document.querySelectorAll("#insight-goals .goal-row")].map(r => {
+        const [n, v] = r.querySelector(".goal-top").children, fills = [...r.querySelectorAll(".goal-fill")], c = (fills.find(f => f.style.getPropertyValue("--c")) || { style: { getPropertyValue: () => "" } }).style.getPropertyValue("--c");
+        return { title: T(n.textContent), value: T(v.textContent), c: hex(c), mark: hex(c ? liftOf(c) : c), parts: fills.map(f => (parseFloat(f.style.width) || 0) / 100), over: fills.some(f => f.style.background.includes("--warn")) };
+      });
+      const month = statMode === "month", keys = month ? monthKeys(monthOff) : weekKeys(weekOff), all = {};
+      const dayOf = k => { const off = k > today || (month && firstDay && k < firstDay), l = off ? [] : sessionsFor(k, true); Object.entries(totals(l)).forEach(([c, ms]) => { all[c] = (all[c] || 0) + ms; }); return { key: k, n: Number(k.slice(8)), title: dayLabel(k).split(",")[0], label: dayLabel(k), today: k === today, future: k > today, off, hours: off || (month && !l.length) ? "" : month ? fmtHrs(l.reduce((x, y) => x + (y.end - y.start), 0)) : nHours(l), segs: off ? [] : nSegs(k, l, !month) }; };
+      const list = keys.map(dayOf);
+      return Object.assign(base, { title: $("week-title").textContent, canPrev: !$("week-prev").disabled, canNext: !$("week-next").disabled, insight: $("week-insight").hidden ? null : { text: T($("insight-text").textContent), goals: goalRows },
+        days: month ? [] : list, month: month ? { lead: dowOf(keys[0]), dows: ["S", "M", "T", "W", "T", "F", "S"], days: list } : null, shares: nShares(all), subs: nBlocks($("week-subs")), kasabay: nBlocks($("week-tags")), note: null });
+    },
+    settings: () => {
+      renderSettings(); renderGoals(); renderSchedules();
+      const ID = { "set-goals": "goals", "set-sched": "sched", "set-share": "share", "set-looks": "looks", "set-lang": "lang", "sc-card": "shortcuts", "watch-card": "watch", "export-btn": "backup", "restore-btn": "restore", "reset-btn": "reset", "signout-btn": "signout", "del-btn": "delete" };
+      const groups = [...document.querySelectorAll("#view-settings .set-group")].map(g => ({ title: T(g.querySelector("h2").textContent), rows: [...g.querySelectorAll(".set-row")].filter(r => !r.hidden && !r.closest(".kb-only")).map(r => {
+        const n = r.querySelector(".n"), v = r.querySelector(".v");
+        return { id: ID[r.id] || ID[r.dataset.sheet] || (r.getAttribute("href") ? "privacy" : r.id), t: T((n || r).textContent), value: v ? T(v.textContent) : "", danger: r.classList.contains("danger") && !r.classList.contains("quiet") };
+      }) }));
+      const rows = el => [...el.querySelectorAll(".kas-head")].map(h => ({ title: h.querySelector(".n").textContent, sub: h.querySelector(".s") ? T(h.querySelector(".s").textContent) : null, value: T(h.querySelector(".v").textContent) }));
+      const sg = rows($("goal-list")), ss = rows($("sched-list")), picks = sel => [...document.querySelectorAll(sel)];
+      return { who: T($("acct-who").textContent), sync: T($("acct-sync").textContent), signedIn: mode === "db", ring: nSegs(keyOf(Date.now()), sessionsFor(keyOf(Date.now()), true)), groups,
+        goals: goals.map((g, i) => Object.assign({ id: g.id, cat: nCat(g.cat) }, sg[i])), schedules: schedules.map((s, i) => Object.assign({ id: s.id, cat: nCat(s.cat) }, ss[i])),
+        theme: document.documentElement.dataset.theme || "auto", themes: picks("[data-theme-pick]").map(b => ({ id: b.dataset.themePick, t: b.textContent })), lang, langs: picks("[data-lang-pick]").map(b => ({ id: b.dataset.langPick, t: b.textContent })),
+        version: APP_VERSION, foot: T(document.querySelector("#app > .credit").textContent),
+        t: { title: "Settings", goals: T("Goals at limits"), goalsText: T("Goal para sa gusto mong abutin, limit para sa ayaw mong sumobra. Makikita mo ang progress sa Stats."), goalAdd: T("+ Add goal o limit"), sched: "Schedule", schedText: T("May work o klase na fixed ang oras? Kusa itong magka-Kasabay sa mga oras na 'yon."), schedAdd: T("+ Add schedule"), none: T("Wala pa."), done: "Done", looks: T("Looks"), lang: T("Language") } };
+    },
+    log: a => {
+      const live = a.id === "live", x = live ? null : (days[a.key] || []).find(s => s.id === a.id);
+      if (live ? !current : !x) return { gone: true };
+      const was = editing; editing = { key: a.key || keyOf(Date.now()), id: a.id }; const r = sheetRange(), key = editing.key; editing = was;
+      const kas = (kasDays[key] || []).filter(k => overlapMs(k, r) > 0).map(k => ({ id: k.id, cat: nCat(k.cat), start: k.start, end: k.end, running: false }));
+      if (live) activeKas().forEach(k => kas.push({ id: "live:" + k.cat, cat: nCat(k.cat), start: k.start, end: kasEnd(k, Date.now()), running: true }));
+      kas.sort((p, q) => p.start - q.start).forEach(k => { k.when = nSpan(k.start, k.end, k.running); k.dur = fmtDur(k.end - k.start); });
+      const m = x && sharedLogs[x.id];
+      return { key, id: a.id, live, cat: nCat(r.cat), sub: r.sub || null, start: r.start, end: r.end, line: T(live ? nCat(r.cat).name + ", running pa." : fmtDur(r.end - r.start) + " ito. Palitan ang category?"), canDelete: !live, kas,
+        cats: shownCats().map(c => nCat(c.id)), subs: Object.fromEntries(shownCats().map(c => [c.id, subsOf(c)])), kasCats: shownCats().filter(c => c.id !== r.cat).map(c => nCat(c.id)), shares: x ? shareTargets(x).map(s => ({ id: s.id, name: partnerName(s), on: !!m && m.s.includes(s.id) })) : [],
+        t: { title: T("Ayusin natin 'to"), start: "Start", end: "End", save: "Save", cancel: T("Cancel"), saveTime: T("Save time"), specifically: "Specifically", kasabay: T("Kasabay"), kasNone: T("Wala. Focused, love it."), kasAdd: T("+ Add Kasabay"), del: T("Delete log"), kasDel: T("Delete"), done: "Done", moveStart: T("Palitan ang start"), sharedTo: T("Shared kay:") } };
+    },
+    add: a => {
+      const now = Date.now(), today = keyOf(now), key = a.key && a.key <= today ? a.key : viewDay && viewDay < today ? viewDay : today;
+      if (!dayReady(key)) return null;
+      const list = sessionsFor(key, false), d0 = dayStart(key), limit = current && key === today ? Math.min(now, current.start) : Math.min(now, d0 + DAY - MIN);
+      const start = a.start || Math.min(list.length ? list[list.length - 1].end : Math.max(d0, Math.min(now, d0 + DAY) - 30 * MIN), limit), end = a.end || limit;
+      return { key, day: T(dayName(key)), title: a.title || (a.gap ? fmtTime(start) + " – " + fmtTime(end) : T("Add log")), start, end, cat: a.cat || null, sub: null, gap: a.gap || null, cats: shownCats().map(c => nCat(c.id)), subs: Object.fromEntries(shownCats().map(c => [c.id, subsOf(c)])),
+        t: { start: "Start", end: "End", save: T("Save"), cancel: T("Nvm"), specifically: "Specifically" } };
+    },
+    tiles: () => ({ list: CATS.map(c => ({ id: c.id, name: c.name, c: hex(c.c), hidden: !!c.hidden, subs: subsOf(c) })), colors: [...new Set(Object.values(QUIZ_TILES).map(x => x[1]).concat("#4FB394"))], fresh: "#4FB394", max: 24,
+      t: { title: T("Edit tiles"), text: T("Rename, recolor, reorder, go. Safe pa rin ang old logs kahit tanggalin mo ang tile."), add: T("+ Add tile"), cancel: T("Cancel"), save: T("Save"), remove: T("Remove"), back: T("Ibalik"), removed: T("Tinanggal na tiles (" + CATS.filter(c => c.hidden).length + ")"), hideRemoved: T("Itago ang tinanggal"), name: T("Pangalan"), subs: T("Sub-labels"), subsHint: T("Sub-labels (optional): ano specifically?"), color: T("Kulay"), move: T("I-drag pataas o pababa") } }),
+    goal: a => {
+      const g = goals.find(x => x.id === a.id);
+      return { id: g ? g.id : null, isNew: !g, cat: g ? g.cat : null, kind: g && g.kind === "limit" ? "limit" : "goal", per: g && g.per === "week" ? "week" : g && g.per !== "day" ? "week" : "day", times: g && isTimes(g) ? g.times : 7, hours: g ? g.hours : null, cats: shownCats().map(c => nCat(c.id)),
+        kinds: nPicks("#goal-kind button", "kind"), pers: nPicks("#goal-per button", "per"), timesOpts: nPicks("#goal-times button", "times").map(x => ({ v: Number(x.v), t: x.t })),
+        t: { title: T("Goal o limit"), tile: T("Anong tile?"), times: T("Ilang beses a week?"), hours: T("Ilang oras?"), save: T("Save"), cancel: T("Nvm"), del: T("Delete") } };
+    },
+    sched: a => {
+      const s = schedules.find(x => x.id === a.id);
+      return { id: s ? s.id : null, isNew: !s, cat: s ? s.cat : null, days: s ? s.days.slice() : [1, 2, 3, 4, 5], start: s ? s.start : "09:00", end: s ? s.end : "18:00", until: s && s.until ? s.until : null, cats: shownCats().map(c => nCat(c.id)), dows: [1, 2, 3, 4, 5, 6, 0].map(v => ({ v, t: DOW[v] })),
+        t: { title: T("Schedule"), tile: T("Anong tile?"), days: T("Anong araw?"), start: T("Start"), end: T("End"), until: T("Last day (optional)"), save: T("Save"), cancel: T("Nvm"), del: T("Delete") } };
+    }
+  };
+  const AXIS = ["12 AM", "6 AM", "12 PM", "6 PM", "12 AM"];
+  const nPicks = (sel, k) => [...document.querySelectorAll(sel)].map(b => ({ v: b.dataset[k], t: T(b.textContent) }));
+
+  window.timeLogModel = (view, args) => {
+    if (!MODELS[view]) return null;
+    if (view !== "app" && (mode === "loading" || $("app").hidden || !$("quiz").hidden)) return null;
+    try { return JSON.stringify(MODELS[view](args || {})); } catch (e) { return JSON.stringify({ error: String(e && e.message || e) }); }
+  };
+
+  // Runs one of the page's own save buttons. A question it would ask comes back as { confirm }, and an error it would show as { error }.
+  let nAsked = null;
+  function nRun(a, errId, wrapId, fn) {
+    nAsked = null; ask = msg => { if (a.sure) return true; nAsked = msg; return false; };
+    try { fn(); } finally { ask = null; }
+    const err = errId && $(errId), out = nAsked ? { ok: false, confirm: nAsked } : err && !err.hidden && $(wrapId).classList.contains("show") ? { ok: false, error: T(err.textContent) } : { ok: true };
+    if (!out.ok && wrapId) $(wrapId).classList.remove("show");
+    return out;
+  }
+  const no = text => ({ ok: false, error: T(text) });
+  let nGap = null;   // a gap being filled in parts
+  const DOS = {
+    tab: a => { if (!tabs[a.v]) return false; if (openTab() !== a.v) $("tab-" + a.v).click(); return true; },
+    today: () => { viewDay = null; gapDay = null; weekOff = monthOff = 0; render(); return true; },
+    start: a => { if (!CAT[a.cat] || CAT[a.cat].hidden) return false; switchTo(a.cat); return true; },
+    stop: () => { if (!current) return false; stopNow(); return true; },
+    sub: a => { if (!current) return false; if (a.v == null) { if (current.sub) pickSub(current.sub); } else if (current.sub !== a.v) pickSub(String(a.v)); return true; },
+    subAdd: a => {
+      const name = String(a.name || "").trim().slice(0, 24); if (!name || !current) return false;
+      const c = CAT[current.cat], list = subsOf(c), found = list.find(s => s.toLowerCase() === name.toLowerCase());
+      if (!found) { setCats(CATS.map(x => x.id === c.id ? Object.assign({}, x, { subs: list.concat([name]) }) : x)); saveCats(); }
+      if (current.sub !== (found || name)) pickSub(found || name); return true;
+    },
+    kas: a => { if (!current || !CAT[a.cat] || a.cat === current.cat) return false; toggleKas(a.cat); return true; },
+    startAt: a => { if (!current) return false; toastTap = Date.now(); askStartTime(null, toastTap, current.start); return nTime(a, a.at); },
+    earlier: a => { if (!current || !(a.mins > 0)) return false; toastTap = Date.now(); backdate(+a.mins); return true; },
+    toast: a => {
+      if (a.id !== nToastId || !$("toast").classList.contains("show")) return false;
+      const b = $("toast-chips").children[a.i]; if (!b) return false;
+      if (a.at) { b.click(); return nTime(a, a.at); }
+      b.click(); return true;
+    },
+    toastHide: () => { hideToast(); return true; },
+    logDelete: a => { if (!(days[a.key] || []).some(s => s.id === a.id)) return false; deleteLog(a.key, a.id); return true; },
+    logShare: a => { const x = (days[a.key] || []).find(s => s.id === a.id); if (!x || !shareTargets(x).some(s => s.id === a.sid)) return false; toggleShared(a.key, a.id, a.sid); return true; },
+    // Times, tile and label in one save. The rules are the edit sheet's.
+    logSave: a => {
+      const find = () => (days[a.key] || []).find(s => s.id === a.id), x = find(); if (!x) return { ok: true, closed: true };
+      const was = snapshotLogs(Math.min(x.start, a.start || x.start), Math.max(x.end, a.end || x.end)), d0 = dayStart(a.key), hm = (t, old) => t == null || Math.abs(t - old) < 1000 ? toHM(old) : toHM(t);
+      let changed = false;
+      if (hm(a.start, x.start) !== toHM(x.start) || hm(a.end, x.end) !== toHM(x.end)) {
+        if ((a.start != null && a.start < d0) || (a.end != null && a.end > d0 + DAY)) return no("Dapat mas maaga ang start kaysa sa end.");
+        openSheet(a.key, a.id); $("sheet-start").value = hm(a.start, x.start); $("sheet-end").value = hm(a.end, x.end);
+        const r = nRun(a, "sheet-err", "sheet-wrap", () => $("sheet-save-time").click());
+        if (!r.ok) { editing = null; return r; }
+        changed = true;
+      }
+      const s = find();
+      if (s && a.cat && a.cat !== s.cat && CAT[a.cat]) { carveKas(s.start, s.end, a.cat); s.cat = a.cat; delete s.sub; if (a.sub) s.sub = a.sub; saveDay(a.key); changed = true; }
+      else if (s && "sub" in a && (a.sub || "") !== (s.sub || "")) { if (a.sub) s.sub = a.sub; else delete s.sub; saveDay(a.key); changed = true; }
+      if (changed) { render(); showUndo("Goods, naayos na.", () => restoreLogs(was)); }
+      return { ok: true, closed: !find() };
+    },
+    kasAdd: a => nKas(a, () => { addKasToLog(a.cat); return { ok: true, id: kasOpen }; }),
+    kasSave: a => nKas(a, () => {
+      kasOpen = a.kid; drawSheetKas();
+      const box = $("sheet-kas").querySelector(".kas-edit"); if (!box) return no("Wala na 'to.");
+      const f = box.querySelectorAll("input"), all = (kasDays[editing.key] || []).concat(activeKas().map(k => ({ id: "live:" + k.cat, start: k.start }))), k = all.find(z => z.id === a.kid) || {};
+      if (f[0] && a.start != null && Math.abs(a.start - k.start) >= 1000) f[0].value = toHM(a.start);
+      if (f[1] && a.end != null && Math.abs(a.end - k.end) >= 1000) f[1].value = toHM(a.end);
+      box.querySelector(".btn.primary").click();
+      const err = box.querySelector(".sync.warn"); return err && !err.hidden ? no(err.textContent) : { ok: true };
+    }),
+    kasDelete: a => nKas(a, () => { kasOpen = a.kid; drawSheetKas(); const box = $("sheet-kas").querySelector(".kas-edit"); if (!box) return no("Wala na 'to."); box.querySelectorAll(".chips .btn")[1].click(); return { ok: true }; }),
+    addSave: a => {
+      if (!dayReady(a.key)) return false;
+      const g = a.gap; if (g && !(nGap && nGap.end === g.end && nGap.key === a.key)) nGap = { key: a.key, end: g.end, before: null, filled: 0 };
+      openAddLog({ key: a.key, cat: a.cat, start: g ? g.start : a.start, end: g ? g.end : a.end, gap: g ? nGap : null });
+      addLog.sub = a.sub || null;
+      if (g) { if (Math.abs(a.start - g.start) >= 1000) $("add-log-start").value = toHM(a.start); if (Math.abs(a.end - g.end) >= 1000) $("add-log-end").value = toHM(a.end); }
+      const r = nRun(a, "add-log-err", "add-log-wrap", () => $("add-log-save").click());
+      if (!r.ok) { addLog = null; return r; }
+      if (addLog && g) { r.next = { key: a.key, start: addLog.start, end: addLog.end, cat: addLog.cat, title: T($("add-log-title").textContent), gap: { start: addLog.start, end: g.end } }; $("add-log-wrap").classList.remove("show"); addLog = null; }
+      else nGap = null;
+      return r;
+    },
+    addStop: () => { if (nGap && nGap.filled) { addLog = { gap: nGap }; closeAddLog(); } nGap = null; return true; },   // stopped partway through a gap: Undo still takes it all back
+    gapFill: a => { const g = gapsFor(a.key).find(x => x.start === a.start) || { start: a.start, end: a.end }; if (!CAT[a.cat] || !(g.end - g.start >= MIN)) return false; fillGap(a.key, g, a.cat); return true; },
+    gapSkip: a => { const g = gapsFor(a.key).find(x => x.start === a.start); if (!g) return false; skipped.add(skipKey(a.key, g)); saveSkipped(); gapsJump(); render(); return { ok: true, day: gapDay || keyOf(Date.now()) }; },
+    tilesSave: a => {
+      if (!Array.isArray(a.list)) return false;
+      const old = Object.fromEntries(CATS.map(c => [c.id, c])), seen = new Set();
+      catDraft = a.list.map(c => {
+        const o = c.id && old[c.id]; if (o) seen.add(o.id);
+        const n = Object.assign({}, o || { id: uid(), isNew: true }, { name: String(c.name || "").slice(0, 24), c: /^#[0-9a-f]{6}$/i.test(c.c) ? c.c : o ? o.c : "#4FB394", hidden: !!c.hidden });
+        const subs = Array.isArray(c.subs) ? c.subs.map(s => String(s).trim().slice(0, 24)).filter(Boolean).filter((s, i, l) => l.findIndex(x => x.toLowerCase() === s.toLowerCase()) === i).slice(0, 12) : null;
+        if (subs && (!o || subs.join("\n") !== subsOf(o).join("\n"))) n.subs = subs;
+        return n;
+      }).concat(CATS.filter(c => !seen.has(c.id)).map(c => Object.assign({}, c)));   // a tile the app didn't send back is never lost
+      $("cats-err").hidden = true; $("cats-wrap").classList.add("show");
+      return nRun(a, "cats-err", "cats-wrap", () => $("cats-save").click());
+    },
+    goalSave: a => {
+      openGoal(a.id || null); Object.assign(goalDraft, { cat: a.cat || null, kind: a.kind === "limit" ? "limit" : "goal", per: a.per === "week" ? "week" : "day", times: Number(a.times) || 7 }); $("goal-hours").value = a.hours == null ? "" : a.hours;
+      return nRun(a, "goal-err", "goal-wrap", () => $("goal-save").click());
+    },
+    goalDelete: a => { if (!goals.some(g => g.id === a.id)) return false; openGoal(a.id); $("goal-delete").click(); return true; },
+    schedSave: a => {
+      openSchedule(a.id || null); Object.assign(schedDraft, { cat: a.cat || null, days: (a.days || []).map(Number).filter(d => d >= 0 && d < 7) }); $("sched-start").value = a.start || ""; $("sched-end").value = a.end || ""; $("sched-until").value = a.until || "";
+      return nRun(a, "sched-err", "sched-wrap", () => $("sched-save").click());
+    },
+    schedDelete: a => { if (!schedules.some(s => s.id === a.id)) return false; openSchedule(a.id); $("sched-delete").click(); return true; },
+    theme: a => { const b = document.querySelector('[data-theme-pick="' + String(a.v).replace(/\W/g, "") + '"]'); if (!b) return false; b.click(); return true; },
+    lang: a => { const b = document.querySelector('[data-lang-pick="' + String(a.v).replace(/\W/g, "") + '"]'); if (!b) return false; b.click(); render(); return true; },
+    syncFix: () => { const b = $("sync").querySelector(".sync-fix"); if (!b) return false; b.click(); return true; },
+    // The page's own screens. The app shows the page until ui.web is null again.
+    web: a => {
+      const open = { share: "set-share", watch: "set-watch", shortcuts: "set-sc", goals: "set-goals", sched: "set-sched" }[a.v], click = { restore: "restore-btn", reset: "reset-btn", delete: "del-btn", signout: "signout-btn" }[a.v];
+      if (open) { $(open).classList.add("show"); inSet(); return true; }
+      if (a.v === "signout") return nRun(a, null, null, () => $("signout-btn").click());
+      if (click) { $(click).click(); return true; }
+      if (a.v === "privacy") { location.href = "privacy.html?lang=" + lang; return true; }
+      if (a.v === "backup") { backupText().then(b => nPost({ backup: b })).catch(() => showToast("Di na-download ang backup. Try ulit?", [])); return true; }   // the app opens its own share sheet
+      return false;
+    }
+  };
+  function nKas(a, fn) {
+    const id = a.id, was = editing; editing = { key: a.key || keyOf(Date.now()), id }; kasOpen = null; kasAdding = false;
+    if (!sheetRange()) { editing = was; return { ok: true, closed: true }; }
+    try { return fn(); } finally { editing = null; kasOpen = null; $("sheet-wrap").classList.remove("show"); }
+  }
+  // Answers the toast that asks for a time (Since when?).
+  function nTime(a, at) {
+    const f = $("toast-chips").querySelector("input[type=time]"), before = $("toast-text").textContent; if (!f) return false;
+    if (at < Date.now() - 12 * HOUR || at > Date.now() + MIN) { hideToast(); return no("Time traveler ka? Mamaya pa 'yan. Pili ulit."); }
+    f.value = toHM(at);
+    const r = nRun(a, null, null, () => $("toast-chips").children[1].click());
+    if (r.ok && $("toast-chips").querySelector("input[type=time]") && $("toast-text").textContent !== before) { const text = $("toast-text").textContent; hideToast(); return no(text); }
+    if (!r.ok) hideToast();
+    return r;
+  }
+  window.timeLogDo = (op, args) => {
+    if (!Object.prototype.hasOwnProperty.call(DOS, op)) return JSON.stringify({ ok: false, error: "unknown: " + op });
+    if (mode === "loading" || $("app").hidden) return JSON.stringify({ ok: false, error: T("Sandali, kinukuha pa…") });
+    try { const r = DOS[op](args || {}); return JSON.stringify(r && typeof r === "object" ? r : { ok: !!r }); }
+    catch (e) { return JSON.stringify({ ok: false, error: String(e && e.message || e) }); }
+  };
 
   // ---------- start ----------
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

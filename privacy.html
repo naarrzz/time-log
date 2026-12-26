@@ -17,7 +17,7 @@
   // Inside the apps: their tab bar steps aside while this page is open, and the status bar area gets this page's color.
   const app = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.timelog) || window.TimeLogAndroid;
   const auto = !th || th === "auto", dark = auto ? matchMedia("(prefers-color-scheme: dark)").matches : th !== "light";
-  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1E2624" : dark ? "#0F1413" : "#F7F5EB" } }));
+  if (app) app.postMessage(JSON.stringify({ ui: { tab: "settings", show: false, web: "page", badge: 0, scheme: auto ? "auto" : dark ? "dark" : "light", bg: th === "dim" ? "#1E2624" : dark ? "#0F1413" : "#F7F5EB" } }));
 })();
 </script>
 <style>
