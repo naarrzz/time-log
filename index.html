@@ -3771,7 +3771,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
     });
     saveCurrent(); render();
   }
-  // Taps the iPhone app already saved on the server by itself (see phoneToken). The page can open before the server's
+  // Taps a phone app already saved on the server by itself (see phoneToken). The page can open before the server's
   // copy gets here, or with no internet at all, so until then the newest of those taps shows as what's running.
   // Nothing is written for it. The app hands them over again each time until the page says they're in.
   let sentTap = null, sentAts = [];
@@ -3795,10 +3795,10 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       sentDone(); render();
     }).catch(() => {});   // no internet: it stays on screen, and the app asks again next time
   }
-  // The iPhone app saves shortcut and widget taps by itself with a token that can only do that. It asks for one when it
-  // has none, and signing out takes it away.
+  // The phone apps save shortcut and widget taps by themselves with a token that can only do that. An app that does this
+  // sets window.timeLogSendsTaps before the page loads. It asks for a token when it has none, and signing out takes it away.
   let tokenAsked = false, tokenBusy = false;
-  const canSendTaps = !!window.timeLogSendsTaps && !!appleBridge;
+  const canSendTaps = !!window.timeLogSendsTaps && !!nativeBridge;
   async function phoneToken() {
     if (!canSendTaps || !tokenAsked || tokenBusy || mode !== "db") return;
     tokenBusy = true;
