@@ -186,6 +186,10 @@ header.top .date { color: var(--ink-soft); font-size: 13px; font-weight: 600; }
 .row .v { font-variant-numeric: tabular-nums; color: var(--ink-soft); }
 .row button.link { all: unset; cursor: pointer; display: contents; }
 .empty { color: var(--ink-soft); font-size: 15px; margin: 0; }
+/* Numbered steps in a how-to sheet. */
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; font-size: 16px; line-height: 1.4; counter-increment: step; }
+.steps li::before { content: counter(step); width: 26px; height: 26px; border-radius: 50%; background: var(--fill); font-size: 14px; font-weight: 600; line-height: 26px; text-align: center; }
 
 /* Gap quiz */
 .gap-q { font-family: var(--display); font-size: 26px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
@@ -673,6 +677,11 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
           <button data-lang-pick="en">English</button>
         </div>
       </div>
+      <div class="card" id="sc-card" hidden>
+        <h2>Shortcuts</h2>
+        <p class="empty" style="margin-bottom:10px">Mag-start ng tile kahit di mo binubuksan ang Time Log.</p>
+        <div class="rows" id="sc-list" style="margin-top:0"></div>
+      </div>
       <div class="card">
         <h2>Data</h2>
         <div class="chips">
@@ -706,7 +715,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       </div>
     </div>
   </section>
-  <p class="credit">v0.9.1 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.9.2 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -971,6 +980,16 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   </div>
 </div>
 
+<div class="sheet-wrap" id="sc-wrap">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sc-title">
+    <h3 id="sc-title"></h3>
+    <p class="empty" id="sc-lead"></p>
+    <ol class="steps" id="sc-steps"></ol>
+    <p class="empty" id="sc-note"></p>
+    <div class="chips"><button class="btn primary" id="sc-close" type="button">Got it</button></div>
+  </div>
+</div>
+
 <div class="sheet-wrap center" id="join-wrap">
   <div class="sheet" role="alertdialog" aria-modal="true" aria-labelledby="join-title" aria-describedby="join-text">
     <h3 id="join-title">May nag-share sa'yo</h3>
@@ -1088,6 +1107,12 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   // The app is written in Taglish. English swaps the words as they reach the screen: whole lines from EN, and lines
   // with a name or a number inside from EN_RE. Tile names and labels are yours, so they never change.
   const EN = {
+    // shortcuts guide (its sheet picks its own language, see GUIDES)
+    "Mag-start ng tile kahit di mo binubuksan ang Time Log.": "Start a tile without opening Time Log.",
+    "Pinakamabilis: isang tap sa Home Screen": "Fastest: one tap on the Home Screen",
+    "Tapikin ang likod ng iPhone, tapos pumili ng tile": "Tap the back of your iPhone, then pick a tile",
+    "Kusang magsi-start, gaya ng pagdating mo sa gym": "Starts by itself, like when you get to the gym",
+    "Walang lumalabas na list?": "No list showing up?", "Paano ayusin pag naipit ang Shortcuts": "What to do when Shortcuts gets stuck",
     // sharing
     "Sharing": "Sharing", "I-share ang oras mo sa partner, coach o accountability buddy. Ikaw ang pipili kung gaano karami ang makikita nila.": "Share your time with a partner, coach or accountability buddy. You pick how much they see.",
     "+ Mag-share": "+ Share", "Mag-share": "Share", "Para kanino? (pangalan)": "Who's it for? (name)", "Para kanino?": "Who's it for?",
@@ -1423,7 +1448,7 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.9.1";
+  const APP_VERSION = "v0.9.2";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -4100,6 +4125,69 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
       }
       r.append(dot, n, v); el.appendChild(r);
     });
+  }
+
+  // ---------- shortcuts guide: iPhone app only, since the Start tile action and the widget come with the app ----------
+  const L = (fil, en) => ({ fil, en });
+  const SC_LATER = L("Papasok ito sa logs mo pagbukas ng Time Log, sa oras na nag-tap ka.", "It lands in your logs the next time you open Time Log, at the time you tapped.");
+  const SC_ADD = L("Buksan ang <b>Shortcuts</b> app at i-tap ang <b>+</b>. Kung may <b>Edit</b> sa taas, i-tap muna.", "Open the <b>Shortcuts</b> app and tap <b>+</b>. If you see <b>Edit</b> at the top, tap it first.");
+  const SC_FIND = L("Sa search bar, i-type ang <b>start tile</b>, tapos i-tap ang <b>Start tile</b>.", "In the search bar, type <b>start tile</b>, then tap <b>Start tile</b>.");
+  const GUIDES = [
+    { name: "Widget", sub: "Pinakamabilis: isang tap sa Home Screen", title: L("Widget", "Widget"),
+      lead: L("Apat na tiles sa Home Screen. Isang tap, start agad.", "Four tiles on your Home Screen. One tap and it starts."),
+      steps: [
+        L("Pindutin nang matagal ang bakanteng part ng Home Screen, tapos i-tap ang <b>Edit</b> → <b>Add Widget</b>.", "Press and hold an empty part of the Home Screen, then tap <b>Edit</b> → <b>Add Widget</b>."),
+        L("Hanapin ang <b>Time Log</b>. Mag-swipe sa malapad na size, tapos <b>Add Widget</b>.", "Find <b>Time Log</b>. Swipe to the wide size, then <b>Add Widget</b>."),
+        L("Gusto mong ikaw ang pumili ng tiles? Pindutin nang matagal ang widget → <b>Edit Widget</b> → <b>Mga tile</b>.", "Want to pick the tiles? Press and hold the widget → <b>Edit Widget</b> → <b>Mga tile</b>.")],
+      note: SC_LATER },
+    { name: "Back Tap", sub: "Tapikin ang likod ng iPhone, tapos pumili ng tile", title: L("Back Tap", "Back Tap"),
+      lead: L("Dalawang tapik sa likod ng iPhone, lalabas ang list ng tiles mo kahit nasa ibang app ka.", "Tap the back of your iPhone twice and your tiles show up, even in another app."),
+      steps: [SC_ADD, SC_FIND,
+        L("Pindutin nang matagal ang <b>Tile</b> → <b>Variables…</b> → <b>Ask Each Time</b>. I-tap ang <b>‹</b> para ma-save.", "Press and hold <b>Tile</b> → <b>Variables…</b> → <b>Ask Each Time</b>. Tap <b>‹</b> to save."),
+        L("Sa <b>Settings</b> ng iPhone: <b>Accessibility</b> → <b>Touch</b> → <b>Back Tap</b> → <b>Double Tap</b>.", "In iPhone <b>Settings</b>: <b>Accessibility</b> → <b>Touch</b> → <b>Back Tap</b> → <b>Double Tap</b>."),
+        L("Mag-scroll sa <b>Shortcuts</b> at piliin ang <b>Start tile</b>.", "Scroll to <b>Shortcuts</b> and pick <b>Start tile</b>.")],
+      note: SC_LATER },
+    { name: "Automation", sub: "Kusang magsi-start, gaya ng pagdating mo sa gym", title: L("Automation", "Automation"),
+      lead: L("Ikaw ang pipili kung kailan: pagdating sa isang lugar, sa isang oras, o pagbukas ng isang app.", "You pick when: arriving somewhere, at a set time, or when you open an app."),
+      steps: [SC_ADD,
+        L("I-tap ang <b>Automation</b> at pumili ng trigger, gaya ng <b>Arrive</b>, <b>Time of Day</b> o <b>App</b>. Punan ang mga maputlang salita.", "Tap <b>Automation</b> and pick a trigger, like <b>Arrive</b>, <b>Time of Day</b> or <b>App</b>. Fill in the pale words."),
+        SC_FIND,
+        L("I-tap ang <b>Tile</b> at pumili, gaya ng Gym.", "Tap <b>Tile</b> and pick one, like Gym."),
+        L("I-tap ang arrow sa tabi ng tile at i-off ang <b>Itanong ang Specifically</b>, para di na magtanong. I-tap ang <b>‹</b> para ma-save.", "Tap the arrow next to the tile and turn off <b>Itanong ang Specifically</b>, so it doesn't ask. Tap <b>‹</b> to save.")],
+      note: L("Wag gawing trigger ang Time Log mismo, kasi tatakbo ito tuwing bubuksan mo ang app. " + SC_LATER.fil, "Don't use Time Log itself as the trigger, or it runs every time you open the app. " + SC_LATER.en) },
+    { name: "Walang lumalabas na list?", sub: "Paano ayusin pag naipit ang Shortcuts", title: L("Walang lumalabas na list?", "No list showing up?"),
+      lead: L("Minsan naiipit ang Shortcuts ng iPhone sa lumang pop up, kaya di lumalabas ang bago.", "Sometimes the iPhone's Shortcuts gets stuck on an old pop up, so new ones don't show."),
+      steps: [
+        L("I-off ang iPhone, tapos i-on ulit.", "Turn your iPhone off, then on again."),
+        L("I-unlock ito at patakbuhin ulit ang shortcut.", "Unlock it and run the shortcut again.")],
+      note: L("Kung wala pa rin, buksan muna ang Time Log at siguraduhing naka-login ka.", "Still nothing? Open Time Log and make sure you're signed in.") }
+  ];
+  function openGuide(g) {
+    const t = x => x[lang === "en" ? "en" : "fil"];
+    $("sc-title").textContent = t(g.title);
+    $("sc-lead").textContent = t(g.lead);
+    $("sc-steps").innerHTML = g.steps.map(x => "<li><span>" + t(x) + "</span></li>").join("");
+    $("sc-note").textContent = t(g.note);
+    $("sc-wrap").classList.add("show");
+    $("sc-wrap").querySelector(".sheet").scrollTop = 0;
+  }
+  const closeGuide = () => $("sc-wrap").classList.remove("show");
+  $("sc-close").addEventListener("click", closeGuide);
+  $("sc-wrap").addEventListener("click", e => { if (e.target.id === "sc-wrap") closeGuide(); });
+  if (DEVICE.name === "iPhone app") {
+    GUIDES.forEach(g => {
+      const r = document.createElement("div"); r.className = "row tap"; r.tabIndex = 0; r.setAttribute("role", "button");
+      r.style.gridTemplateColumns = "1fr 8px";   // no color dot: these aren't tiles
+      const n = document.createElement("div");
+      const nn = document.createElement("div"); nn.className = "n"; nn.textContent = g.name;
+      const ss = document.createElement("div"); ss.className = "s"; ss.textContent = g.sub;
+      n.append(nn, ss);
+      r.append(n);
+      r.addEventListener("click", () => openGuide(g));
+      r.addEventListener("keydown", e => { if (e.key === "Enter") openGuide(g); });
+      $("sc-list").appendChild(r);
+    });
+    $("sc-card").hidden = false;
   }
 
   // ---------- sharing: Settings list and the share sheet ----------
