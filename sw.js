@@ -2,7 +2,7 @@
 // Bump CACHE when the Firebase SDK version in index.html changes.
 const CACHE = "time-log-v3";
 const FB = "https://www.gstatic.com/firebasejs/10.14.1/";
-const LOCAL = ["./", "index.html", "favicon.png", "apple-touch-icon.png"];
+const LOCAL = ["./", "favicon.png", "apple-touch-icon.png"];
 const SDK = ["firebase-app-compat.js", "firebase-auth-compat.js", "firebase-firestore-compat.js"].map(f => FB + f);
 const CDN_HOSTS = ["www.gstatic.com", "fonts.googleapis.com", "fonts.gstatic.com"];
 
@@ -15,24 +15,39 @@ self.addEventListener("activate", e => {
     caches.keys()
       .then(keys => Promise.all(keys.filter(k => k.startsWith("time-log-v") && k !== CACHE)   // leaves older versions' caches alone
 .map(k => caches.delete(k))))
+      .then(dropAddressed)
       .then(() => self.clients.claim())
   );
 });
 
+const HOME = new URL("./", self.location).pathname;
+const isHome = path => path === HOME || path === HOME + "index.html";
+
+// One saved copy per file, whatever comes after the "?" in its address. A share link (?share=...) used to save a copy of its
+// own, and the app kept opening that one, so it never got a new version again.
+const keyOf = url => url.origin + (isHome(url.pathname) ? HOME : url.pathname);
+
+// Those copies, on browsers that already have them.
+function dropAddressed() {
+  return caches.open(CACHE).then(c => c.keys().then(reqs => Promise.all(reqs
+    .filter(r => { const u = new URL(r.url); return u.origin === self.location.origin && u.search; })
+    .map(r => c.delete(r)))));
+}
+
 // App files: open from the cache right away, then fetch the newest copy in the background for the next open.
-// Only the app's own page falls back to index.html, so docs/ and versions/ still load their own files.
 function cacheThenUpdate(req, e) {
-  const net = fetch(req).then(res => {
-    if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
-    return res;
+  const key = keyOf(new URL(req.url));
+  const net = fetch(req);
+  const saved = net.then(res => {
+    if (!res.ok) return;
+    const copy = res.clone();
+    return caches.open(CACHE).then(c => c.put(key, copy));
   });
-  e.waitUntil(net.catch(() => {}));
-  const path = new URL(req.url).pathname;
-  const root = req.mode === "navigate" && (path === "/" || path.endsWith("/index.html"));
-  return caches.match(req, { ignoreSearch: true })
-    .then(hit => hit || (root ? caches.match("index.html") : null))
+  e.waitUntil(saved.catch(() => {}));   // until it's saved, not just until it answers
+  return caches.open(CACHE)
+    .then(c => c.match(key))
     .then(hit => hit || net)
-    .catch(() => root ? caches.match("index.html") : Response.error());
+    .catch(() => Response.error());
 }
 
 // SDK and fonts: versioned or rarely changing, so the cached copy is fine.
