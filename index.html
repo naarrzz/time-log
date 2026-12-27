@@ -197,6 +197,9 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
 .swipe { overflow: hidden; }
 .swipe > .row { position: relative; z-index: 1; background: var(--surface); touch-action: pan-y; transition: border-radius .15s, background-color .15s; }
 .swipe.moving > .row { -webkit-user-select: none; user-select: none; }
+/* The log picked with J and K. */
+.row.log.picked { background: color-mix(in srgb, var(--ink) 7%, var(--surface)); border-radius: 12px; border-top-color: transparent; box-shadow: 0 0 0 2px var(--accent); scroll-margin: 90px; }
+.swipe:has(> .row.picked) { overflow: visible; }
 /* While it's pulled aside, the row becomes its own rounded card, with a gap before the button, like Health. */
 .swipe.moving > .row, .swipe.open > .row { border-radius: 16px; border-top-color: transparent; background: color-mix(in srgb, var(--ink) 7%, var(--surface)); padding-left: 12px; padding-right: 12px; }
 /* Sized like Health's: a 60pt pill, 8pt from the row, the icon in its middle. It grows with the swipe,
@@ -1239,7 +1242,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     <h3 id="kb-title">Keyboard shortcuts</h3>
     <div class="kb-cols">
       <section><h4>Kahit saan</h4><div class="kb-grid">
-        <span><kbd>N</kbd> <kbd>/</kbd></span><span>Quick start: mag-start ng tile o lumipat</span>
+        <span><kbd>N</kbd> <kbd>⌘K</kbd></span><span>Quick start: mag-start ng tile o lumipat</span>
         <span><kbd>S</kbd></span><span>Stop</span>
         <span><kbd>U</kbd> <kbd>⌘Z</kbd></span><span>Undo</span>
         <span><kbd>Esc</kbd></span><span>Isara</span>
@@ -1252,7 +1255,10 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div></section>
       <section><h4>Logs</h4><div class="kb-grid">
         <span><kbd>A</kbd></span><span>Add log</span>
-        <span><kbd>E</kbd></span><span>Palitan ang start ng tumatakbo</span>
+        <span><kbd>J</kbd> <kbd>K</kbd></span><span>Pumili ng log</span>
+        <span><kbd>E</kbd> <kbd>Enter</kbd></span><span>I-edit ang napili, o ang start ng tumatakbo</span>
+        <span><kbd>⌫</kbd></span><span>Burahin ang napili</span>
+        <span><kbd>X</kbd></span><span>I-skip ang gap</span>
       </div></section>
       <section><h4>Sa Quick start, ganito mag-type</h4><div class="kb-grid">
         <span><kbd>gym</kbd></span><span>Start ng Gym</span>
@@ -1426,7 +1432,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     "Mag-start, mag-stop at lumipat ng page nang walang mouse.": "Start, stop and get around without the mouse.",
     "Tingnan ang shortcuts": "See the shortcuts", "Anong ganap? Gaya ng kain 15m": "What are you up to? Like kain 15m",
     "Kahit saan": "Anywhere", "Quick start: mag-start ng tile o lumipat": "Quick start: start a tile or go somewhere", "Isara": "Close", "Itong list": "This list",
-    "Lumipat": "Go to", "Ngayon, Gaps, Stats, Settings": "Now, Gaps, Stats, Settings", "Ibang araw o linggo": "Another day or week", "Balik sa today": "Back to today",
+    "Lumipat": "Go to", "Ngayon, Gaps, Stats, Settings": "Now, Gaps, Stats, Settings", "Ibang araw o linggo": "Another day or week", "Balik sa today": "Back to today", "Pumili ng log": "Pick a log", "I-edit ang napili, o ang start ng tumatakbo": "Edit it, or when the running one started", "Burahin ang napili": "Delete it", "I-skip ang gap": "Skip the gap", "Pumili muna ng log: J o K.": "Pick a log first: J or K.", "Tumatakbo pa 'yan. S para i-stop.": "That one's still running. S stops it.",
     "Palitan ang start ng tumatakbo": "Change when the running one started", "Sa Quick start, ganito mag-type": "In Quick start, type it like this",
     "Start ng Gym": "Starts Gym", "May kasama nang label": "With a label", "15 mins na mula nang nag-start": "Started 15 mins ago", "Buksan ang araw na 'yon": "Opens that day",
     "Tumatakbo na": "Running", "Buksan": "Open", "Walang ganyan. Tile, page o date ang pwede.": "Nothing like that. Try a tile, a page or a date.",
@@ -2650,7 +2656,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       const v = document.createElement("div"); v.className = "v"; v.textContent = fmtDur(x.end - x.start);
       r.append(dot, n, v);
       const openRow = () => x.live ? openLiveSheet() : openSheet(vk, x.id);
-      r.tabIndex = 0; r.addEventListener("click", openRow); r.addEventListener("keydown", e => { if (e.key === "Enter") openRow(); });
+      r.tabIndex = 0; r.dataset.log = x.live ? "live" : x.id; r.addEventListener("click", openRow); r.addEventListener("keydown", e => { if (e.key === "Enter") openRow(); });
       return x.live ? r : swipeActions(r, openRow, () => deleteLog(vk, x.id));   // the running log stops with Stop, not a swipe
     };
     const tripRow = g => {
@@ -2671,6 +2677,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       else g.slice().reverse().forEach(x => tl.appendChild(logRow(x, false)));
     });
     drawPartnerLogs(tl, vk);
+    markPicked();
 
     renderGaps();
     renderWeek();
@@ -4445,6 +4452,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
   if (nativeBridge) window.timeLogAction = (action, id) => {
     if (action === "tab") { if (tabs[id]) $("tab-" + id).click(); return; }
+    if (action === "key") return menuKey(String(id));
     if (action === "refresh") { nativeLast = ""; nativeUiLast = ""; }
     else if (action === "needToken") { tokenAsked = true; phoneToken(); return; }
     else if (action === "queue") nativeQueue = nativeQueue.concat(Array.isArray(id) ? id : []);
@@ -4469,6 +4477,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       // Its own screens need the page to be solid. Only a sheet can lie over the app's.
       const over = nOver && ui.web !== "login" && ui.web !== "quiz" && mode !== "loading";
       document.documentElement.classList.toggle("over", over);
+      if (over) $("app").setAttribute("aria-hidden", "true"); else $("app").removeAttribute("aria-hidden");
       ui.over = over && !!ui.web;
     }
     const text = JSON.stringify({ ui });
@@ -5096,7 +5105,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   $("sv-next").addEventListener("click", () => { if (svOff) { svOff--; svDay = null; render(); } });
 
   // ---------- keyboard (a real one: nothing here runs while typing in a field) ----------
-  // No key a browser already uses: plain letters only, and ⌘Z / Ctrl+Z just when there's something to undo.
+  // Plain letters, plus ⌘K for Quick start and ⌘Z / Ctrl+Z just when there's something to undo.
   // Undo for what was done by key: only while the logs are still exactly as that key left them.
   let keyUndo = null;
   const logsNow = keys => JSON.stringify([current, keys.map(k => [days[k] || [], kasDays[k] || []])]);
@@ -5251,13 +5260,47 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     else { viewDay = null; if (openTab() !== "now") $("tab-now").click(); render(); }
   }
   const step = way => { const b = { now: "day-", gaps: "gap-", week: "week-" }[openTab()]; if (b && !$(b + way).disabled && !whoView) $(b + way).click(); else if (b && whoView && !$("sv-" + way).disabled) $("sv-" + way).click(); };
+  // J and K go through the day's logs. The list is drawn again every minute, so the pick is kept by id.
+  let picked = null;
+  const logRows = () => $("view-now").hidden ? [] : [...document.querySelectorAll("#view-now .row.log[data-log]")];
+  const pickedRow = () => picked && logRows().find(r => r.dataset.log === picked) || null;
+  function markPicked() {
+    if (picked === null) return;
+    document.querySelectorAll("#view-now .row.log.picked").forEach(r => r.classList.remove("picked"));
+    const r = pickedRow(); if (r) r.classList.add("picked");
+  }
+  function movePick(by) {
+    if (openTab() !== "now") $("tab-now").click();
+    const list = logRows(); if (!list.length) return;
+    const at = list.findIndex(r => r.dataset.log === picked);
+    const r = list[at < 0 ? 0 : Math.max(0, Math.min(list.length - 1, at + by))];
+    picked = r.dataset.log; markPicked(); r.scrollIntoView({ block: "nearest" });
+  }
+  function dropPick() { const had = !!pickedRow(); if (had) pickedRow().classList.remove("picked"); picked = null; return had; }
+  function keyDelete() {
+    const r = pickedRow(); if (!r) { if (openTab() === "now") showToast("Pumili muna ng log: J o K.", []); return; }
+    if (picked === "live") { showToast("Tumatakbo pa 'yan. S para i-stop.", []); return; }
+    const list = logRows(), at = list.indexOf(r), next = list[at + 1] || list[at - 1], id = picked, today = keyOf(Date.now());
+    picked = next ? next.dataset.log : null;
+    deleteLog(viewDay && viewDay < today ? viewDay : today, id);
+  }
   const KEYS = {
+    j: () => movePick(1), k: () => movePick(-1), backspace: keyDelete, delete: keyDelete,
+    x: () => { if (openTab() === "gaps" && $("gap-skip").offsetParent) $("gap-skip").click(); },
     n: openQuick, "/": openQuick, s: keyStop, u: () => { if (!undoKey()) showToast("Walang ma-undo.", []); }, "?": openKeys, t: goToday, ",": () => $("tab-settings").click(),
     a: () => { if (openTab() !== "now") $("tab-now").click(); openAddLogNow(); },
-    e: () => { if (!current) { showToast("Walang tumatakbo.", []); return; } if (openTab() !== "now") $("tab-now").click(); editLiveStart(); },
+    e: () => { const r = pickedRow(); if (r) { r.click(); return; } if (!current) { showToast("Walang tumatakbo.", []); return; } if (openTab() !== "now") $("tab-now").click(); editLiveStart(); },
     arrowleft: () => step("prev"), arrowright: () => step("next"), "[": () => step("prev"), "]": () => step("next")
   };
   Object.keys(tabs).forEach((k, i) => { KEYS[i + 1] = () => $("tab-" + k).click(); });
+  // The Mac app's menus do what the keys do. Quick start closes itself when it's asked for again.
+  function menuKey(k) {
+    if ($("app").hidden || !$("quiz").hidden || !Object.prototype.hasOwnProperty.call(KEYS, k)) return false;
+    const top = topPopup();
+    if (top) { if (k === "n" && top.id === "qs-wrap" || k === "?" && top.id === "kb-wrap") closePopup(top); return false; }
+    document.documentElement.classList.add("kb");
+    KEYS[k](); return true;
+  }
   document.addEventListener("keydown", e => {
     if (e.defaultPrevented || e.isComposing || e.repeat || $("app").hidden || !$("quiz").hidden) return;
     const field = e.target.closest && e.target.closest("input, textarea, select, [contenteditable]");
@@ -5267,15 +5310,21 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       if (top) { if (field && CLOSE_BUTTON[top.id]) field.blur(); else closePopup(top); }
       else if (field) field.blur();
       else if (closeGapMenu()) { /* closed */ }
+      else if (dropPick()) { /* nothing's picked now */ }
       else if ($("toast").classList.contains("show")) hideToast();
       else return;
       e.preventDefault();
       return;
     }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { if (!top || top.id === "qs-wrap") { e.preventDefault(); menuKey("n"); } return; }
     if (top || field) return;
     if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "z") { if (undoKey()) e.preventDefault(); return; }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const run = KEYS[e.key.toLowerCase()];
+    const k = e.key.toLowerCase();
+    // The arrows and Enter are the page's own until something's picked.
+    if (pickedRow() && (k === "arrowdown" || k === "arrowup")) { e.preventDefault(); movePick(k === "arrowdown" ? 1 : -1); return; }
+    if (k === "enter" && pickedRow() && (e.target === document.body || e.target.closest(".row.log"))) { e.preventDefault(); pickedRow().click(); return; }
+    const run = Object.prototype.hasOwnProperty.call(KEYS, k) && KEYS[k];
     if (run) { e.preventDefault(); run(); }
   });
 
