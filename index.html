@@ -474,6 +474,8 @@ nav.tabs .badge { position: absolute; top: 1px; left: calc(50% + 6px); min-width
 .ask-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .ask-row .ask { margin: 0; }
 /* Keyboard: the hints show where there is a mouse, or once a real key is pressed (an iPad with a keyboard) */
+.tiles-head { container-type: inline-size; }
+@container (max-width: 410px) { #qs-open kbd { display: none; } }   /* the narrow column of a small window: one line, not two */
 .kb-only { display: none; }
 @media (hover: hover) and (pointer: fine) { .kb-only { display: revert; } }
 .kb .kb-only { display: revert; }
@@ -699,7 +701,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       <div class="tagrow" id="live-subs" hidden></div>
       <div class="tagrow" id="live-tags" hidden></div>
       <div>
-        <div class="ask-row"><p class="ask">So, anong ganap?</p><div class="chips"><button class="btn kb-only" id="qs-open" type="button"><span>Quick start</span> <kbd>N</kbd></button><button class="btn" id="cats-edit">Edit tiles</button></div></div>
+        <div class="ask-row tiles-head"><p class="ask">So, anong ganap?</p><div class="chips"><button class="btn kb-only" id="qs-open" type="button"><span>Quick start</span> <kbd>N</kbd></button><button class="btn" id="cats-edit">Edit tiles</button></div></div>
         <div class="tiles" id="tiles"></div>
       </div>
       </div>
@@ -859,7 +861,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.17.0 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.17.1 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1782,7 +1784,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.17.0";
+  const APP_VERSION = "v0.17.1";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
