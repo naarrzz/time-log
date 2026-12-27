@@ -302,6 +302,12 @@ header.top .date { color: var(--ink-soft); font-size: 13px; }
 .sheet input { scroll-margin: 16px; }
 /* With the keyboard up, iOS shows the page in the strip between the sheet and the keyboard, and nothing fixed can cover it. So the page steps aside. */
 .typing .app, .typing nav.tabs { visibility: hidden; }
+/* An app that draws the screens lays the page over them, see-through, so only the sheet and its dim show. opacity, not visibility: the app's models still read the page. */
+.over body { background: none; }
+.over body::before, .over body::after { content: none; }
+.over .app, .over nav.tabs { opacity: 0; pointer-events: none; }
+.over .sheet-wrap.center .sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }   /* glass can't blur what's outside the page */
+.over .toast { background: var(--toast-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sheet h3 { font-family: var(--display); margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
 .sheet-wrap.center { align-items: center; padding: 16px; }
 /* Centered pop ups, like iOS 26 alerts: very round, left-aligned text, and capsule buttons side by side.
@@ -850,7 +856,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
       </div>
     </div>
   </section>
-  <p class="credit">v0.16.2 · by Narz Angelo Alcaide</p>
+  <p class="credit">v0.17.0 · by Narz Angelo Alcaide</p>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1770,7 +1776,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   }
 
   // ---------- history: each device keeps a copy of a day after it changes it, at most one per 10 minutes ----------
-  const APP_VERSION = "v0.16.2";
+  const APP_VERSION = "v0.17.0";
   function deviceName() {
     const ua = navigator.userAgent;
     if (window.TimeLogAndroid) return "Android app";
@@ -4447,7 +4453,7 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
   };
   // The app's own tab bar needs to know which tab is open, the Gaps badge, and when to step aside
   // (login, setup, or a sheet or pop up that needs the bottom of the screen).
-  let nativeUiLast = "", nativeUiQueued = false;
+  let nativeUiLast = "", nativeUiQueued = false, nOver = false;
   function nativeUi() {
     nativeUiQueued = false;
     const tab = Object.keys(tabs).find(k => !$(tabs[k]).hidden) || "now";
@@ -4458,7 +4464,13 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     const scheme = !th ? "auto" : th === "light" ? "light" : "dark";
     const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();   // for the status bar area
     const ui = { tab, show: !covered, badge, scheme, bg };
-    if (window.timeLogNativeScreens) ui.web = nWeb();
+    if (window.timeLogNativeScreens) {
+      ui.web = nWeb();
+      // Its own screens need the page to be solid. Only a sheet can lie over the app's.
+      const over = nOver && ui.web !== "login" && ui.web !== "quiz" && mode !== "loading";
+      document.documentElement.classList.toggle("over", over);
+      ui.over = over && !!ui.web;
+    }
     const text = JSON.stringify({ ui });
     if (text !== nativeUiLast) { nativeUiLast = text; nativeBridge.postMessage(text); }
   }
@@ -6458,6 +6470,8 @@ kbd { font: 600 12px/1 var(--body); display: inline-block; min-width: 22px; text
     theme: a => { const b = document.querySelector('[data-theme-pick="' + String(a.v).replace(/\W/g, "") + '"]'); if (!b) return false; b.click(); return true; },
     lang: a => { const b = document.querySelector('[data-lang-pick="' + String(a.v).replace(/\W/g, "") + '"]'); if (!b) return false; b.click(); render(); return true; },
     syncFix: () => { const b = $("sync").querySelector(".sync-fix"); if (!b) return false; b.click(); return true; },
+    // on: the app's screens are up, so a sheet goes over them (ui.over) instead of the whole page. off: the page shows itself.
+    over: a => { nOver = !!a.on; nativeUi(); return true; },
     // The page's own screens. The app shows the page until ui.web is null again.
     web: a => {
       const open = { share: "set-share", watch: "set-watch", shortcuts: "set-sc", goals: "set-goals", sched: "set-sched" }[a.v], click = { restore: "restore-btn", reset: "reset-btn", delete: "del-btn", signout: "signout-btn" }[a.v];
