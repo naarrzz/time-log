@@ -11,7 +11,7 @@ service cloud.firestore {
       allow read: if request.auth != null && request.auth.uid == userId;
     }
     // Punla Household: a partner shares only the expenses and bills marked Shared. See pera/docs/household-firestore.rules.
-    // households/{hid}: { owner, members: [uid] (max 6), names: {uid: name}, invite, inviteExp, inviteN, join, created }
+    // households/{hid}: { owner, members: [uid] (max 6), names: {uid: name}, blocked: [uid], invite, inviteExp, inviteN, join, created }
     // with entries/ (trimmed copies of Shared expenses and settle-ups) and bills/ (shared bills) under it.
     match /households/{hid} {
       function me() { return request.auth.uid; }
@@ -32,6 +32,7 @@ service cloud.firestore {
       // join with the invite link: adds only yourself, with the live code, before it expires, once per invite
       allow update: if request.auth != null
         && !(me() in resource.data.members)
+        && !(me() in resource.data.get('blocked', [])) // the owner blocked them: no later invite lets them back in
         && resource.data.get('invite', null) != null
         && request.resource.data.join == resource.data.invite
         && resource.data.inviteExp > request.time
